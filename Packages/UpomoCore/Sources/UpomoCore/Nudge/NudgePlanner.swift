@@ -99,17 +99,26 @@ public struct NudgePlanner: Sendable {
     /// When the first idle colour step after the current phase will apply, if the next phase waits for the user.
     /// The iPhone uses this as the Live Activity `staleDate` to turn yellow without a server.
     public func colorNudgeDate(for state: TimerState, now: Date) -> Date? {
+        colorNudge(for: state, now: now)?.date
+    }
+
+    /// The first idle colour step (its date and colour) following the current phase, if any.
+    public func colorNudge(for state: TimerState, now: Date) -> (date: Date, color: String)? {
         guard let firstColor = settings.idleNudge
             .filter({ $0.enabled && $0.type == .color })
             .min(by: { $0.afterMin < $1.afterMin }) else { return nil }
         let state = engine.advance(state, now: now).state
+        let phaseEnd: Date
         if state.startedAt == nil {
-            return state.idleSince.map { $0 + firstColor.afterMin * 60 }
+            guard let idleSince = state.idleSince else { return nil }
+            phaseEnd = idleSince
+        } else {
+            // A paused phase has no end yet.
+            guard state.pausedAt == nil, let end = state.endDate,
+                  engine.nextPhase(after: state, endedAt: end).startedAt == nil else { return nil }
+            phaseEnd = end
         }
-        guard let phaseEnd = state.endDate else { return nil }
-        let next = engine.nextPhase(after: state, endedAt: phaseEnd)
-        guard next.startedAt == nil else { return nil }
-        return phaseEnd + firstColor.afterMin * 60
+        return (phaseEnd + firstColor.afterMin * 60, firstColor.color)
     }
 
     // MARK: - Helpers

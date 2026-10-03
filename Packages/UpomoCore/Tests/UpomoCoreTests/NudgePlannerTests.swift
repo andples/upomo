@@ -144,6 +144,8 @@ import Testing
         let idle = engine.advance(running, now: t0.plus(minutes: 26)).state
         #expect(planner.colorNudgeDate(for: idle, now: t0.plus(minutes: 26)) == t0.plus(minutes: 30))
         #expect(planner.colorNudgeDate(for: freshState(), now: t0) == nil)
+        let paused = engine.pause(running, now: t0.plus(minutes: 1)).state
+        #expect(planner.colorNudgeDate(for: paused, now: t0.plus(minutes: 1)) == nil)
 
         var settings = Settings.default
         settings.autoStart.breaks = true
