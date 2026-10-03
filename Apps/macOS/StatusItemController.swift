@@ -12,7 +12,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
 
-    init(controller: TimerController, sync: SyncService, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
+    init(
+        controller: TimerController,
+        sync: SyncService,
+        openSettings: @escaping () -> Void,
+        openStats: @escaping () -> Void,
+        quit: @escaping () -> Void
+    ) {
         self.controller = controller
         super.init()
 
@@ -24,6 +30,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             openSettings: { [weak self] in
                 self?.popover.performClose(nil)
                 openSettings()
+            },
+            openStats: { [weak self] in
+                self?.popover.performClose(nil)
+                openStats()
             },
             quit: quit
         ))
@@ -110,6 +120,7 @@ private struct PopoverView: View {
     let controller: TimerController
     let sync: SyncService
     let openSettings: () -> Void
+    let openStats: () -> Void
     let quit: () -> Void
 
     var body: some View {
@@ -127,6 +138,7 @@ private struct PopoverView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 Spacer()
+                Button("Stats…", action: openStats)
                 Button("Settings…", action: openSettings)
                     .keyboardShortcut(",")
                 Button("Quit", action: quit)

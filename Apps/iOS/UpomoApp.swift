@@ -47,6 +47,23 @@ struct UpomoApp: App {
 struct ContentView: View {
     let controller: TimerController
     let sync: SyncService
+
+    var body: some View {
+        TabView {
+            TimerTab(controller: controller, sync: sync)
+                .tabItem { Label("Timer", systemImage: "timer") }
+            NavigationStack {
+                StatsView(controller: controller)
+                    .navigationTitle("Stats")
+            }
+            .tabItem { Label("Stats", systemImage: "chart.bar") }
+        }
+    }
+}
+
+private struct TimerTab: View {
+    let controller: TimerController
+    let sync: SyncService
     @State private var showSettings = false
 
     var body: some View {

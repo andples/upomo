@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: TimerController!
     private var sync: SyncService!
     private var statusItem: StatusItemController!
-    private var settingsWindow: NSWindow?
+    private var windows: [String: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store: FileStore?
@@ -39,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             controller: controller,
             sync: sync,
             openSettings: { [weak self] in self?.showSettings() },
+            openStats: { [weak self] in self?.showStats() },
             quit: { NSApp.terminate(nil) }
         )
         controller.onUpdate = { [weak self] in self?.statusItem.refresh() }
@@ -55,17 +56,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(controller: controller, sync: sync)))
-            window.title = "upomo Settings"
+        showWindow("settings", title: "upomo Settings", size: NSSize(width: 520, height: 680)) {
+            SettingsView(controller: controller, sync: sync)
+        }
+    }
+
+    private func showStats() {
+        showWindow("stats", title: "upomo Stats", size: NSSize(width: 560, height: 760)) {
+            StatsView(controller: controller)
+        }
+    }
+
+    /// Opens (or brings forward) a single window per `id`. Menu bar apps must activate first.
+    private func showWindow<Content: View>(_ id: String, title: String, size: NSSize, content: () -> Content) {
+        let window = windows[id] ?? {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
+            window.title = title
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.setContentSize(NSSize(width: 520, height: 680))
+            window.setContentSize(size)
             window.isReleasedWhenClosed = false
             window.center()
-            settingsWindow = window
-        }
+            windows[id] = window
+            return window
+        }()
         NSApp.activate()
-        settingsWindow?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 }
 
