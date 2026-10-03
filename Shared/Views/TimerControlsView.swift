@@ -4,6 +4,7 @@ import UpomoCore
 /// The timer: phase, countdown, cycle progress and Start/Pause/Skip/Stop.
 struct TimerControlsView: View {
     let controller: TimerController
+    var clockSize: CGFloat = 44
 
     private var timer: TimerState { controller.app.timer }
     private var settings: UpomoSettings { controller.settings }
@@ -15,7 +16,7 @@ struct TimerControlsView: View {
                 .foregroundStyle(.secondary)
 
             Text(TimerDisplay.clock(controller.remaining, showSeconds: true))
-                .font(.system(size: 44, weight: .medium, design: .rounded).monospacedDigit())
+                .font(.system(size: clockSize, weight: .medium, design: .rounded).monospacedDigit())
                 .foregroundStyle(clockColor)
                 .contentTransition(.numericText(countsDown: true))
 

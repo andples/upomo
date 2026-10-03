@@ -43,6 +43,8 @@ final class TimerController {
     var lastError: String?
     /// Called after every tick or change (e.g. to redraw the Mac status item).
     @ObservationIgnored var onUpdate: (() -> Void)?
+    /// Called when state, profiles or history actually changed (e.g. to update the Live Activity).
+    @ObservationIgnored var onChange: ((AppState.Changes) -> Void)?
 
     @ObservationIgnored private let store: FileStore?
     @ObservationIgnored let notifications: NotificationScheduler
@@ -120,6 +122,7 @@ final class TimerController {
             if changes.contains(.timer) || changes.contains(.library) {
                 rescheduleNotifications()
             }
+            onChange?(changes)
         }
         onUpdate?()
     }

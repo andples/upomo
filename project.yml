@@ -50,15 +50,40 @@ targets:
     sources:
       - Apps/iOS
       - Shared
+      - Extensions/LiveActivityShared
     dependencies:
       - package: UpomoCore
+      - target: UpomoLiveActivity
     info:
       path: Apps/iOS/Info.plist
       properties:
         CFBundleDisplayName: upomo
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_NAME: upomo
         PRODUCT_BUNDLE_IDENTIFIER: dev.andples.upomo
+        TARGETED_DEVICE_FAMILY: "1"
+
+  UpomoLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extensions/LiveActivity
+      - Extensions/LiveActivityShared
+      - path: Shared/Views/ColorHex.swift
+    dependencies:
+      - package: UpomoCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Extensions/LiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: upomo
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.andples.upomo.LiveActivity
         TARGETED_DEVICE_FAMILY: "1"
