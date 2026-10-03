@@ -102,6 +102,21 @@ public enum SettingsIO {
         if !isHexColor(settings.phaseEnd.highlightColor) {
             problems.append("phaseEnd.highlightColor must be a hex colour like #30D158")
         }
+        let shortcuts = settings.shortcuts
+        for (name, value) in [("openMenu", shortcuts.openMenu)] + shortcuts.inMenu where !value.isEmpty {
+            if KeyShortcut(value) == nil {
+                problems.append("shortcuts.\(name) isn't a shortcut like \"cmd+shift+p\" or \"p\"")
+            }
+        }
+        if let open = KeyShortcut(shortcuts.openMenu), !open.hasCommandLikeModifier {
+            problems.append("shortcuts.openMenu needs cmd, ctrl or opt (it works in every app)")
+        }
+        let parsed = shortcuts.inMenu.compactMap { item in KeyShortcut(item.value).map { (item.name, $0) } }
+        for (i, a) in parsed.enumerated() {
+            for b in parsed[(i + 1)...] where a.1 == b.1 {
+                problems.append("shortcuts.\(b.0) is the same key as shortcuts.\(a.0)")
+            }
+        }
         let g = settings.gating
         if !(g.bypassMinutes > 0 && g.bypassMinutes <= 60) {
             problems.append("gating.bypassMinutes must be between 0 and 60")

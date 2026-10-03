@@ -15,6 +15,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var idleNudge: [IdleNudgeStep]
     public var gating: Gating
     public var display: Display
+    public var shortcuts: Shortcuts
 
     public init(
         name: String = "Default",
@@ -23,7 +24,8 @@ public struct Settings: Codable, Equatable, Sendable {
         phaseEnd: PhaseEnd = PhaseEnd(),
         idleNudge: [IdleNudgeStep] = IdleNudgeStep.defaults,
         gating: Gating = Gating(),
-        display: Display = Display()
+        display: Display = Display(),
+        shortcuts: Shortcuts = Shortcuts()
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.name = name
@@ -33,6 +35,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.idleNudge = idleNudge
         self.gating = gating
         self.display = display
+        self.shortcuts = shortcuts
     }
 
     public static let `default` = Settings()
@@ -48,6 +51,7 @@ public struct Settings: Codable, Equatable, Sendable {
         idleNudge = try c.decode(.idleNudge, default: d.idleNudge)
         gating = try c.decode(.gating, default: d.gating)
         display = try c.decode(.display, default: d.display)
+        shortcuts = try c.decode(.shortcuts, default: d.shortcuts)
     }
 
     /// Whether the given phase starts by itself when the previous one ends.
@@ -178,6 +182,38 @@ public struct Settings: Codable, Equatable, Sendable {
             showCountdown = try c.decode(.showCountdown, default: d.showCountdown)
             showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
             showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
+        }
+    }
+
+    /// Keyboard shortcuts as `KeyShortcut` text (`cmd+shift+p`); empty turns one off.
+    public struct Shortcuts: Codable, Equatable, Sendable {
+        /// System-wide: opens the timer menu from any app (Mac).
+        public var openMenu: String
+        /// The rest only work while the timer menu is open.
+        public var startPause: String
+        public var skip: String
+        /// Not available while "hold to stop" friction is on.
+        public var stop: String
+
+        public init(openMenu: String = "cmd+shift+p", startPause: String = "p", skip: String = "s", stop: String = "x") {
+            self.openMenu = openMenu
+            self.startPause = startPause
+            self.skip = skip
+            self.stop = stop
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = Shortcuts()
+            openMenu = try c.decode(.openMenu, default: d.openMenu)
+            startPause = try c.decode(.startPause, default: d.startPause)
+            skip = try c.decode(.skip, default: d.skip)
+            stop = try c.decode(.stop, default: d.stop)
+        }
+
+        /// The in-menu shortcuts, by name, for validation and display.
+        public var inMenu: [(name: String, value: String)] {
+            [("startPause", startPause), ("skip", skip), ("stop", stop)]
         }
     }
 
