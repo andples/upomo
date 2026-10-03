@@ -1,0 +1,12 @@
+{
+  "schemaVersion" : 1,
+  "name" : "Test (1 min)",
+  "durations" : { "workMin" : 1, "shortBreakMin" : 1, "longBreakMin" : 2, "longBreakEvery" : 4, "longBreakEnabled" : true },
+  "autoStart" : { "breaks" : false, "work" : false },
+  "phaseEnd" : { "color" : true, "highlightColor" : "#30D158", "sound" : "soft", "haptic" : true, "banner" : false },
+  "idleNudge" : [
+    { "afterMin" : 0.5, "type" : "color", "color" : "#FFD60A" },
+    { "afterMin" : 1, "type" : "banner", "repeat" : false, "sound" : false }
+  ],
+  "display" : { "showSeconds" : true, "showPhaseIcon" : true }
+}

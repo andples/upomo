@@ -23,7 +23,7 @@ struct TimerControlsView: View {
 
             HStack(spacing: 8) {
                 primaryButton
-                Button("Skip") { controller.perform(.skip) }
+                Button { controller.perform(.skip) } label: { ButtonLabel("Skip") }
                 stopButton
             }
             .controlSize(.large)
@@ -39,14 +39,14 @@ struct TimerControlsView: View {
     @ViewBuilder private var primaryButton: some View {
         switch controller.status {
         case .running, .overdue:
-            Button("Pause") { controller.perform(.pause) }
+            Button { controller.perform(.pause) } label: { ButtonLabel("Pause") }
                 .keyboardShortcut(.space, modifiers: [])
         case .paused:
-            Button("Resume") { controller.perform(.resume) }
+            Button { controller.perform(.resume) } label: { ButtonLabel("Resume") }
                 .keyboardShortcut(.space, modifiers: [])
                 .buttonStyle(.borderedProminent)
         case .notStarted:
-            Button("Start") { controller.perform(.start) }
+            Button { controller.perform(.start) } label: { ButtonLabel("Start") }
                 .keyboardShortcut(.space, modifiers: [])
                 .buttonStyle(.borderedProminent)
         }
@@ -59,9 +59,19 @@ struct TimerControlsView: View {
                 controller.perform(.stop)
             }
         } else {
-            Button("Stop") { controller.perform(.stop) }
+            Button { controller.perform(.stop) } label: { ButtonLabel("Stop") }
                 .disabled(isReset)
         }
+    }
+}
+
+/// A fixed-width button label, so the row doesn't shift when Start/Pause/Resume swap.
+private struct ButtonLabel: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).frame(minWidth: 64)
     }
 }
 

@@ -192,6 +192,16 @@ import Testing
         #expect(library.active.name == "A")
     }
 
+    @Test func sampleTestProfileImports() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Samples/test-1min.upomo.json")
+        let settings = try SettingsIO.importSettings(Data(contentsOf: url))
+        #expect(settings.durations.workMin == 1)
+        #expect(settings.idleNudge.map(\.afterMin) == [0.5, 1])
+    }
+
     @Test func profileLibraryEditing() {
         var library = ProfileLibrary.makeDefault()
         let firstID = library.activeID
