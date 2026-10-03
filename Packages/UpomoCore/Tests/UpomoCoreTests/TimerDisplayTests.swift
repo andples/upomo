@@ -24,7 +24,14 @@ import Testing
     let engine = makeEngine()
     var running: TimerState { engine.start(freshState(), now: t0).state }
 
-    func style(_ state: TimerState, _ settings: Settings = .default, at now: Date) -> IndicatorStyle {
+    /// Settings with the menu bar countdown on (it's off by default).
+    static var countdown: Settings {
+        var settings = Settings.default
+        settings.display.showCountdown = true
+        return settings
+    }
+
+    func style(_ state: TimerState, _ settings: Settings = countdown, at now: Date) -> IndicatorStyle {
         TimerDisplay.indicator(for: makeEngine(settings).advance(state, now: now).state, settings: settings, now: now)
     }
 
@@ -42,7 +49,7 @@ import Testing
 
     @Test func stoppedShowsJustTheIconUnlessIconsAreOff() {
         #expect(style(freshState(), at: t0).text == "")
-        var settings = Settings.default
+        var settings = Self.countdown
         settings.display.showPhaseIcon = false
         #expect(style(freshState(), settings, at: t0).text == "25:00")
     }
@@ -57,10 +64,20 @@ import Testing
     }
 
     @Test func notStartedPhaseShowsCurrentSettingsLength() {
-        var settings = Settings.default
+        var settings = Self.countdown
         settings.durations.shortBreakMin = 7
         settings.display.showSeconds = false
         #expect(style(running, settings, at: t0.plus(minutes: 26)).text == "7m")
+    }
+
+    @Test func defaultIsIconOnlyButStillColoured() {
+        let running = style(running, .default, at: t0.plus(minutes: 10))
+        #expect(running == IndicatorStyle(text: "", phase: .work, showIcon: true))
+        #expect(style(self.running, .default, at: t0.plus(minutes: 30)).color == "#FFD60A")
+
+        var noIcon = Settings.default
+        noIcon.display.showPhaseIcon = false
+        #expect(style(self.running, noIcon, at: t0.plus(minutes: 10)).showIcon, "never an empty item")
     }
 
     @Test func notificationText() {

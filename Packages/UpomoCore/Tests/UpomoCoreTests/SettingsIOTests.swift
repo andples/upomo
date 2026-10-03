@@ -35,7 +35,7 @@ import Testing
                 .init(afterMin: 2, type: .banner, repeats: true, repeatEveryMin: 1, sound: true),
             ],
             gating: .init(mode: .strictHoldToStop, bypassMinutes: 3, holdToStopSeconds: 10, duringBreaks: .separateList),
-            display: .init(showSeconds: false, showPhaseIcon: false)
+            display: .init(showCountdown: true, showSeconds: false, showPhaseIcon: false)
         )
     }
 

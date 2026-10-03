@@ -8,5 +8,5 @@
     { "afterMin" : 0.5, "type" : "color", "color" : "#FFD60A" },
     { "afterMin" : 1, "type" : "banner", "repeat" : false, "sound" : false }
   ],
-  "display" : { "showSeconds" : true, "showPhaseIcon" : true }
+  "display" : { "showCountdown" : true, "showSeconds" : true, "showPhaseIcon" : true }
 }

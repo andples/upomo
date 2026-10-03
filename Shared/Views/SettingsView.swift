@@ -148,8 +148,11 @@ struct SettingsView: View {
 
     private var displaySection: some View {
         Section("Menu bar") {
-            Toggle("Show seconds", isOn: binding(\.display.showSeconds))
-            Toggle("Show phase icon", isOn: binding(\.display.showPhaseIcon))
+            Toggle("Show countdown", isOn: binding(\.display.showCountdown))
+            if controller.settings.display.showCountdown {
+                Toggle("Show seconds", isOn: binding(\.display.showSeconds))
+                Toggle("Show phase icon", isOn: binding(\.display.showPhaseIcon))
+            }
         }
     }
 

@@ -160,10 +160,14 @@ public struct Settings: Codable, Equatable, Sendable {
 
     /// How the timer is shown in the Mac menu bar (and other compact places).
     public struct Display: Codable, Equatable, Sendable {
+        /// Show the remaining time next to the icon. Off by default: just the icon, which still changes colour.
+        public var showCountdown: Bool
         public var showSeconds: Bool
+        /// Ignored (the icon is shown) when the countdown is off, so the item is never empty.
         public var showPhaseIcon: Bool
 
-        public init(showSeconds: Bool = true, showPhaseIcon: Bool = true) {
+        public init(showCountdown: Bool = false, showSeconds: Bool = true, showPhaseIcon: Bool = true) {
+            self.showCountdown = showCountdown
             self.showSeconds = showSeconds
             self.showPhaseIcon = showPhaseIcon
         }
@@ -171,6 +175,7 @@ public struct Settings: Codable, Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let d = Display()
+            showCountdown = try c.decode(.showCountdown, default: d.showCountdown)
             showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
             showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
         }

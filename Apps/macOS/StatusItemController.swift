@@ -49,15 +49,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         refresh()
     }
 
+    /// The item's width while the popover is open. The popover is anchored to the item, so the
+    /// item must not grow, shrink or move until it closes.
+    private var lockedLength: CGFloat?
+
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
             popover.performClose(sender)
         } else {
             controller.tick()
-            // Freeze the item's width first: the popover is anchored to it, so a title that grows or
-            // shrinks (e.g. "5:00" → "25:00") would otherwise slide the popover sideways.
-            statusItem.length = stableLength()
             refresh()
+            lockedLength = sender.frame.width
+            statusItem.length = sender.frame.width
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             log.debug("popover shown: \(self.popover.isShown)")
             popover.contentViewController?.view.window?.makeKey()
@@ -65,27 +68,23 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        lockedLength = nil
         statusItem.length = NSStatusItem.variableLength
-    }
-
-    /// Width of the item showing the widest clock for the current display settings.
-    private func stableLength() -> CGFloat {
-        guard let button = statusItem.button else { return NSStatusItem.variableLength }
-        let display = controller.settings.display
-        let template = display.showSeconds ? "88:88" : "88m"
-        let saved = (button.image, button.attributedTitle)
-        apply(IndicatorStyle(text: template, phase: .work, showIcon: display.showPhaseIcon), to: button)
-        let width = max(button.fittingSize.width, button.frame.width)
-        (button.image, button.attributedTitle) = saved
-        return ceil(width)
+        refresh()
     }
 
     /// Redraws the title, icon and colour from the current state.
     func refresh() {
         guard let button = statusItem.button else { return }
-        let style = controller.indicator
+        var style = controller.indicator
         apply(style, to: button)
-        button.setAccessibilityLabel("upomo \(TimerDisplay.phaseName(style.phase)) \(style.text)")
+        // While the popover is open, text that no longer fits (e.g. the countdown appearing after
+        // Start) waits until it closes; the icon and colour still update in place.
+        if let lockedLength, style.showIcon, button.fittingSize.width > lockedLength + 0.5 {
+            style.text = ""
+            apply(style, to: button)
+        }
+        button.setAccessibilityLabel("upomo \(TimerDisplay.phaseName(controller.indicator.phase)) \(controller.indicator.text)")
     }
 
     private func apply(_ style: IndicatorStyle, to button: NSStatusBarButton) {

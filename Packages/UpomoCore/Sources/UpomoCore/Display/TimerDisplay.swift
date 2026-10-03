@@ -63,12 +63,16 @@ public enum TimerDisplay {
     public static func indicator(for state: TimerState, settings: Settings, now: Date) -> IndicatorStyle {
         let display = settings.display
         let clockText = clock(displayedRemaining(state, settings: settings, now: now), showSeconds: display.showSeconds)
-        var style = IndicatorStyle(text: clockText, phase: state.phase, showIcon: display.showPhaseIcon)
+        var style = IndicatorStyle(
+            text: display.showCountdown ? clockText : "",
+            phase: state.phase,
+            showIcon: display.showPhaseIcon || !display.showCountdown
+        )
 
         switch NudgePlanner(settings: settings).indicator(for: state, now: now) {
         case .idle:
             // Stopped: just the icon, unless icons are off (the item needs something to show).
-            if display.showPhaseIcon { style.text = "" }
+            if style.showIcon { style.text = "" }
         case .running:
             break
         case .paused:
