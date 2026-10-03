@@ -3,6 +3,8 @@ import Testing
 @testable import UpomoCore
 
 @Suite struct MergeTests {
+    let profileID = UUID()
+
     @Test func laterWriteWins() {
         let mac = makeEngine(device: "mac").start(freshState(device: "mac"), now: t0).state
         let phone = makeEngine(device: "phone").start(freshState(device: "phone"), now: t0.plus(minutes: 1)).state
@@ -102,8 +104,8 @@ import Testing
     @Test func settingsSyncByLWW() {
         var deep = Settings.default
         deep.name = "Deep"
-        let old = SyncedSettings(settings: .default, updatedAt: t0, updatedBy: "mac")
-        let new = SyncedSettings(settings: deep, updatedAt: t0.plus(minutes: 1), updatedBy: "phone")
+        let old = SyncedSettings(profileID: profileID, settings: .default, updatedAt: t0, updatedBy: "mac")
+        let new = SyncedSettings(profileID: profileID, settings: deep, updatedAt: t0.plus(minutes: 1), updatedBy: "phone")
         let merged = SyncSnapshot(settings: old).merging(SyncSnapshot(settings: new))
         #expect(merged.settings == new)
     }
@@ -116,7 +118,7 @@ import Testing
             sentAt: t0.plus(minutes: 30),
             snapshot: SyncSnapshot(
                 state: done.state,
-                settings: SyncedSettings(settings: .default, updatedAt: t0, updatedBy: "mac"),
+                settings: SyncedSettings(profileID: profileID, settings: .default, updatedAt: t0, updatedBy: "mac"),
                 sessions: done.sessions,
                 bypasses: [Bypass(at: t0.plus(minutes: 3), minutes: 1, deviceID: "phone")]
             )
@@ -126,7 +128,7 @@ import Testing
     }
 
     @Test func partialMessageMergesAsNoOpForMissingParts() throws {
-        let local = SyncSnapshot(state: freshState(), settings: SyncedSettings(settings: .default, updatedAt: t0, updatedBy: "mac"))
+        let local = SyncSnapshot(state: freshState(), settings: SyncedSettings(profileID: profileID, settings: .default, updatedAt: t0, updatedBy: "mac"))
         let incoming = SyncSnapshot(bypasses: [Bypass(at: t0, minutes: 1, deviceID: "phone")])
         let merged = local.merging(incoming)
         #expect(merged.state == local.state)

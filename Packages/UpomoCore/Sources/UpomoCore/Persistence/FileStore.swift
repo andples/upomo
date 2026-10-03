@@ -5,6 +5,7 @@ import Foundation
 /// - `profiles.upomo.json`: the profile library, in the same format as export.
 /// - `timer.json`: the live timer state.
 /// - `history.json`: sessions and bypasses (append-only, merged on sync).
+/// - `sync.json`: when the active profile last changed, for sync.
 ///
 /// Loading never fails: a missing file gives defaults, and an unreadable one is moved aside to
 /// `<name>.corrupt-<timestamp>` so nothing is silently overwritten.
@@ -29,6 +30,7 @@ public struct FileStore: Sendable {
     var libraryURL: URL { directory.appendingPathComponent("profiles.\(SettingsIO.fileExtension)") }
     var timerURL: URL { directory.appendingPathComponent("timer.json") }
     var historyURL: URL { directory.appendingPathComponent("history.json") }
+    var syncURL: URL { directory.appendingPathComponent("sync.json") }
 
     // MARK: Load
 
@@ -36,11 +38,13 @@ public struct FileStore: Sendable {
         let library = read(libraryURL) { try SettingsIO.importLibrary($0) } ?? .makeDefault()
         let timer = read(timerURL) { try JSONDecoder().decode(TimerState.self, from: $0) }
         let history = read(historyURL) { try JSONDecoder().decode(History.self, from: $0) }
+        let stamp = read(syncURL) { try JSONDecoder().decode(SyncStamp.self, from: $0) }
         return AppState(
             library: library,
             timer: timer,
             sessions: history?.sessions ?? [],
             bypasses: history?.bypasses ?? [],
+            settingsStamp: stamp,
             deviceID: deviceID,
             now: now
         )
@@ -53,6 +57,7 @@ public struct FileStore: Sendable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if changes.contains(.library) {
             try SettingsIO.export(state.library).write(to: libraryURL, options: .atomic)
+            try JSONEncoder().encode(state.settingsStamp).write(to: syncURL, options: .atomic)
         }
         if changes.contains(.timer) {
             try JSONEncoder().encode(state.timer).write(to: timerURL, options: .atomic)

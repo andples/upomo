@@ -84,7 +84,7 @@ import Testing
         let app = tempStore().load(deviceID: "mac", now: t0)
         #expect(app.library.profiles.count == 1)
         #expect(app.settings == .default)
-        #expect(app.timer == .initial(settings: .default, now: t0, deviceID: "mac"))
+        #expect(app.timer == .initial(settings: .default, now: .distantPast, deviceID: ""))
         #expect(app.sessions.isEmpty)
     }
 

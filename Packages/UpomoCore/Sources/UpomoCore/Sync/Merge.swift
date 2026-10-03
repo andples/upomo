@@ -9,13 +9,27 @@ public protocol LastWriterWins {
 
 extension TimerState: LastWriterWins {}
 
+/// When and where the active profile (or its settings) last changed.
+public struct SyncStamp: Codable, Equatable, Sendable, LastWriterWins {
+    public var updatedAt: Date
+    public var updatedBy: String
+
+    public init(updatedAt: Date, updatedBy: String) {
+        self.updatedAt = updatedAt
+        self.updatedBy = updatedBy
+    }
+}
+
 /// The active settings profile as synced between devices.
 public struct SyncedSettings: Codable, Equatable, Sendable, LastWriterWins {
+    /// The profile's ID on the sending device; receivers match it by ID, then by name.
+    public var profileID: UUID
     public var settings: Settings
     public var updatedAt: Date
     public var updatedBy: String
 
-    public init(settings: Settings, updatedAt: Date, updatedBy: String) {
+    public init(profileID: UUID, settings: Settings, updatedAt: Date, updatedBy: String) {
+        self.profileID = profileID
         self.settings = settings
         self.updatedAt = updatedAt
         self.updatedBy = updatedBy

@@ -7,6 +7,8 @@ public struct AppState: Equatable, Sendable {
     public private(set) var timer: TimerState
     public private(set) var sessions: [Session]
     public private(set) var bypasses: [Bypass]
+    /// When the active profile or its settings last changed, for last-writer-wins sync.
+    public private(set) var settingsStamp: SyncStamp
     public let deviceID: String
     /// When `tick` last ran; events due after this and up to the next tick are reported once.
     public private(set) var lastTick: Date
@@ -16,13 +18,18 @@ public struct AppState: Equatable, Sendable {
         timer: TimerState? = nil,
         sessions: [Session] = [],
         bypasses: [Bypass] = [],
+        settingsStamp: SyncStamp? = nil,
         deviceID: String,
         now: Date
     ) {
         self.library = library
-        self.timer = timer ?? .initial(settings: library.active, now: now, deviceID: deviceID)
+        // A default timer is stamped in the distant past by no one, so it never overrides a real
+        // one on sync and two untouched devices agree without swapping defaults.
+        self.timer = timer ?? .initial(settings: library.active, now: .distantPast, deviceID: "")
         self.sessions = sessions
         self.bypasses = bypasses
+        // Never-edited settings lose to any edit made on another device.
+        self.settingsStamp = settingsStamp ?? SyncStamp(updatedAt: .distantPast, updatedBy: deviceID)
         self.deviceID = deviceID
         self.lastTick = now
     }
@@ -75,19 +82,23 @@ public struct AppState: Equatable, Sendable {
 
     // MARK: - Profiles
 
+    /// Edits profiles. Changing the active profile or its settings stamps them for sync.
     @discardableResult
-    public mutating func updateLibrary(_ update: (inout ProfileLibrary) -> Void) -> Changes {
+    public mutating func updateLibrary(now: Date = Date(), _ update: (inout ProfileLibrary) -> Void) -> Changes {
         var copy = library
         update(&copy)
         guard copy != library else { return [] }
+        if copy.activeID != library.activeID || copy.active != library.active {
+            settingsStamp = SyncStamp(updatedAt: now, updatedBy: deviceID)
+        }
         library = copy
         return .library
     }
 
     /// Edits the active profile.
     @discardableResult
-    public mutating func updateSettings(_ update: (inout Settings) -> Void) -> Changes {
-        updateLibrary { library in
+    public mutating func updateSettings(now: Date = Date(), _ update: (inout Settings) -> Void) -> Changes {
+        updateLibrary(now: now) { library in
             var settings = library.active
             update(&settings)
             library.active = settings
@@ -96,16 +107,62 @@ public struct AppState: Equatable, Sendable {
 
     /// Adds every imported profile (with fresh IDs) and activates the first one.
     @discardableResult
-    public mutating func importProfiles(_ imported: SettingsImport) -> Changes {
+    public mutating func importProfiles(_ imported: SettingsImport, now: Date = Date()) -> Changes {
         let profiles: [Settings] = switch imported {
         case .profile(let settings): [settings]
         case .library(let library): library.profiles.map(\.settings)
         }
-        return updateLibrary { library in
+        return updateLibrary(now: now) { library in
             for (i, settings) in profiles.enumerated() {
                 _ = library.add(settings, activate: i == 0)
             }
         }
+    }
+
+    // MARK: - Sync
+
+    public var syncedSettings: SyncedSettings {
+        SyncedSettings(profileID: library.activeID, settings: settings, updatedAt: settingsStamp.updatedAt, updatedBy: settingsStamp.updatedBy)
+    }
+
+    /// What to send to other devices. History is limited to sessions that ended at or after
+    /// `sessionsSince` (pass `nil` for everything, e.g. when a peer first connects).
+    public func syncSnapshot(sessionsSince: Date? = nil) -> SyncSnapshot {
+        SyncSnapshot(
+            state: timer,
+            settings: syncedSettings,
+            sessions: sessionsSince.map { since in sessions.filter { $0.endedAt >= since } } ?? sessions,
+            bypasses: sessionsSince.map { since in bypasses.filter { $0.at >= since } } ?? bypasses
+        )
+    }
+
+    /// Merges what another device sent: the most recent timer action and settings edit win, and
+    /// history is combined.
+    @discardableResult
+    public mutating func merge(_ remote: SyncSnapshot) -> Changes {
+        var changes: Changes = []
+        if let state = remote.state {
+            let merged = Merge.lww(timer, state)
+            if merged != timer {
+                timer = merged
+                changes.insert(.timer)
+            }
+        }
+        let mergedSessions = Merge.sessions(sessions, remote.sessions)
+        let mergedBypasses = Merge.bypasses(bypasses, remote.bypasses)
+        if mergedSessions != sessions || mergedBypasses != bypasses {
+            sessions = mergedSessions
+            bypasses = mergedBypasses
+            changes.insert(.history)
+        }
+        if let incoming = remote.settings, Merge.lww(syncedSettings, incoming) == incoming, incoming != syncedSettings {
+            var copy = library
+            copy.upsert(Profile(id: incoming.profileID, settings: incoming.settings))
+            settingsStamp = SyncStamp(updatedAt: incoming.updatedAt, updatedBy: incoming.updatedBy)
+            if copy != library { library = copy }
+            changes.insert(.library)
+        }
+        return changes
     }
 
     // MARK: - History
