@@ -110,6 +110,7 @@ struct SettingsView: View {
                 value: binding(\.durations.longBreakEvery),
                 in: 1...12
             )
+            Toggle("Confirm before stopping", isOn: binding(\.controls.confirmStop))
             Toggle("Start breaks automatically", isOn: binding(\.autoStart.breaks))
             Toggle("Start focus automatically", isOn: binding(\.autoStart.work))
         }

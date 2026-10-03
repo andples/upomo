@@ -16,6 +16,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var gating: Gating
     public var display: Display
     public var shortcuts: Shortcuts
+    public var controls: Controls
 
     public init(
         name: String = "Default",
@@ -25,7 +26,8 @@ public struct Settings: Codable, Equatable, Sendable {
         idleNudge: [IdleNudgeStep] = IdleNudgeStep.defaults,
         gating: Gating = Gating(),
         display: Display = Display(),
-        shortcuts: Shortcuts = Shortcuts()
+        shortcuts: Shortcuts = Shortcuts(),
+        controls: Controls = Controls()
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.name = name
@@ -36,6 +38,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.gating = gating
         self.display = display
         self.shortcuts = shortcuts
+        self.controls = controls
     }
 
     public static let `default` = Settings()
@@ -52,6 +55,7 @@ public struct Settings: Codable, Equatable, Sendable {
         gating = try c.decode(.gating, default: d.gating)
         display = try c.decode(.display, default: d.display)
         shortcuts = try c.decode(.shortcuts, default: d.shortcuts)
+        controls = try c.decode(.controls, default: d.controls)
     }
 
     /// Whether the given phase starts by itself when the previous one ends.
@@ -182,6 +186,21 @@ public struct Settings: Codable, Equatable, Sendable {
             showCountdown = try c.decode(.showCountdown, default: d.showCountdown)
             showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
             showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
+        }
+    }
+
+    /// How the timer buttons behave.
+    public struct Controls: Codable, Equatable, Sendable {
+        /// Stop asks for a second click (or key press) before resetting. Not needed with hold-to-stop.
+        public var confirmStop: Bool
+
+        public init(confirmStop: Bool = true) {
+            self.confirmStop = confirmStop
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            confirmStop = try c.decode(.confirmStop, default: Controls().confirmStop)
         }
     }
 

@@ -10,6 +10,9 @@ struct TimerControlsView: View {
     private var settings: UpomoSettings { controller.settings }
     private var shortcuts: UpomoSettings.Shortcuts { settings.shortcuts }
 
+    /// Stop was pressed once and is waiting for confirmation.
+    @State private var confirmingStop = false
+
     var body: some View {
         VStack(spacing: 12) {
             Text(TimerDisplay.phaseName(timer.phase))
@@ -23,11 +26,17 @@ struct TimerControlsView: View {
 
             CycleDots(done: timer.cycleIndex, total: max(1, settings.durations.longBreakEvery))
 
-            HStack(spacing: 8) {
-                primaryButton
-                Button { controller.perform(.skip) } label: { ButtonLabel("Skip") }
-                    .settingsShortcut(shortcuts.skip, help: "Skip to the next phase")
-                stopButton
+            Group {
+                if confirmingStop {
+                    stopConfirmation
+                } else {
+                    HStack(spacing: 8) {
+                        primaryButton
+                        Button { controller.perform(.skip) } label: { ButtonLabel("Skip") }
+                            .settingsShortcut(shortcuts.skip, help: "Skip to the next phase")
+                        stopButton
+                    }
+                }
             }
             .controlSize(.large)
         }
@@ -63,9 +72,45 @@ struct TimerControlsView: View {
             }
         } else {
             // With hold-to-stop friction on, there's no stop key: a keypress would skip the friction.
-            Button { controller.perform(.stop) } label: { ButtonLabel("Stop") }
+            Button {
+                if settings.controls.confirmStop { confirmingStop = true } else { controller.perform(.stop) }
+            } label: {
+                ButtonLabel("Stop")
+            }
                 .settingsShortcut(settings.gating.requiresHoldToStop ? "" : shortcuts.stop, help: "Stop and reset")
                 .disabled(isReset)
+        }
+    }
+}
+
+extension TimerControlsView {
+    /// Replaces the button row after a first Stop. The real Stop moves to the far left and Cancel
+    /// takes Stop's old place, so a double-click lands on Cancel. Gives up after 5 seconds.
+    fileprivate var stopConfirmation: some View {
+        HStack(spacing: 8) {
+            Button(role: .destructive) {
+                confirmingStop = false
+                controller.perform(.stop)
+            } label: {
+                ButtonLabel("Stop")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+            .settingsShortcut(shortcuts.stop, help: "Stop and reset")
+
+            Text("Reset this set?")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+
+            Button { confirmingStop = false } label: { ButtonLabel("Cancel") }
+                .keyboardShortcut(.cancelAction)
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(5))
+            confirmingStop = false
         }
     }
 }

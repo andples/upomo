@@ -35,7 +35,9 @@ import Testing
                 .init(afterMin: 2, type: .banner, repeats: true, repeatEveryMin: 1, sound: true),
             ],
             gating: .init(mode: .strictHoldToStop, bypassMinutes: 3, holdToStopSeconds: 10, duringBreaks: .separateList),
-            display: .init(showCountdown: true, showSeconds: false, showPhaseIcon: false)
+            display: .init(showCountdown: true, showSeconds: false, showPhaseIcon: false),
+            shortcuts: .init(openMenu: "ctrl+opt+t", startPause: "space", skip: "", stop: "delete"),
+            controls: .init(confirmStop: false)
         )
     }
 
@@ -58,6 +60,11 @@ import Testing
         #expect(json.contains("\"schemaVersion\" : 1"))
         #expect(json.contains("\"repeat\" : false"))
         #expect(!json.contains("repeats"))
+    }
+
+    @Test func stopConfirmationIsOnByDefault() throws {
+        #expect(Settings.default.controls.confirmStop)
+        #expect(try SettingsIO.importSettings(Data(#"{ "controls": {} }"#.utf8)).controls.confirmStop)
     }
 
     @Test func missingKeysFallBackToDefaults() throws {
