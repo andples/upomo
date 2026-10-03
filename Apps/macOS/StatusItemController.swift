@@ -49,9 +49,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         refresh()
     }
 
-    /// The item's width while the popover is open. The popover is anchored to the item, so the
-    /// item must not grow, shrink or move until it closes.
-    private var lockedLength: CGFloat?
+    /// The item's width when the popover opened. The popover is anchored to the item, so while
+    /// it's open the item must not get wider (which would move the popover). The item's length is
+    /// never set explicitly: a fixed length gets extra system padding and visibly jumps.
+    private var widthWhenOpened: CGFloat?
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
@@ -59,8 +60,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         } else {
             controller.tick()
             refresh()
-            lockedLength = sender.frame.width
-            statusItem.length = sender.frame.width
+            widthWhenOpened = sender.fittingSize.width
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             log.debug("popover shown: \(self.popover.isShown)")
             popover.contentViewController?.view.window?.makeKey()
@@ -68,8 +68,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
-        lockedLength = nil
-        statusItem.length = NSStatusItem.variableLength
+        widthWhenOpened = nil
         refresh()
     }
 
@@ -80,7 +79,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         apply(style, to: button)
         // While the popover is open, text that no longer fits (e.g. the countdown appearing after
         // Start) waits until it closes; the icon and colour still update in place.
-        if let lockedLength, style.showIcon, button.fittingSize.width > lockedLength + 0.5 {
+        if let widthWhenOpened, style.showIcon, button.fittingSize.width > widthWhenOpened + 0.5 {
             style.text = ""
             apply(style, to: button)
         }
