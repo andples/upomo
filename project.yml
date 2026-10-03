@@ -14,7 +14,6 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
-    # Set your (free) personal team in Xcode > Signing & Capabilities, or here.
     DEVELOPMENT_TEAM: ""
 
 packages:
@@ -27,6 +26,7 @@ targets:
     platform: macOS
     sources:
       - Apps/macOS
+      - Shared
     dependencies:
       - package: UpomoCore
     info:
@@ -34,6 +34,11 @@ targets:
       properties:
         CFBundleDisplayName: upomo
         LSUIElement: true # menu bar only, no Dock icon
+    entitlements:
+      path: Apps/macOS/upomo.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-write: true # settings import/export
     settings:
       base:
         PRODUCT_NAME: upomo
@@ -44,6 +49,7 @@ targets:
     platform: iOS
     sources:
       - Apps/iOS
+      - Shared
     dependencies:
       - package: UpomoCore
     info:
