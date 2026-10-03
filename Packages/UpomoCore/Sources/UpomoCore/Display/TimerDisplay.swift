@@ -47,6 +47,13 @@ public enum TimerDisplay {
         return minutes >= 60 ? "\(minutes / 60)h \(minutes % 60)m" : "\(minutes)m"
     }
 
+    /// A total like `12h 30m` or `45m`, rounded to the nearest minute (for stats, not countdowns).
+    public static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = Int((max(0, seconds) / 60).rounded())
+        if minutes < 60 { return "\(minutes)m" }
+        return minutes % 60 == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(minutes % 60)m"
+    }
+
     /// Time to show for the current phase. A phase that hasn't started shows its length from the current settings.
     public static func displayedRemaining(_ state: TimerState, settings: Settings, now: Date) -> TimeInterval {
         state.startedAt == nil ? settings.durations.duration(for: state.phase) : state.remaining(at: now)

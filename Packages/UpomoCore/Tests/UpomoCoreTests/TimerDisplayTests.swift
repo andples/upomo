@@ -16,6 +16,11 @@ import Testing
         #expect(TimerDisplay.clock(seconds, showSeconds: false) == expected)
     }
 
+    @Test(arguments: [(0.0, "0m"), (29, "0m"), (31, "1m"), (2700, "45m"), (3600, "1h"), (45_000, "12h 30m"), (-5, "0m")])
+    func durationTotals(seconds: Double, expected: String) {
+        #expect(TimerDisplay.duration(seconds) == expected)
+    }
+
     let engine = makeEngine()
     var running: TimerState { engine.start(freshState(), now: t0).state }
 

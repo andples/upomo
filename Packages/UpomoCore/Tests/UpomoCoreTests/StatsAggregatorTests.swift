@@ -96,3 +96,47 @@ import Testing
         #expect(map.counts.joined().reduce(0, +) == 4)
     }
 }
+
+@Suite struct StatsSummaryTests {
+    let stats = StatsAggregator(calendar: utc)
+
+    func work(_ start: Date, completed: Bool = true) -> Session {
+        Session(phase: .work, startedAt: start, endedAt: start + 1500, plannedDuration: 1500, activeDuration: 1500, completed: completed, deviceID: "mac")
+    }
+
+    @Test func weekSummaryCoversSevenDaysEndingToday() {
+        let today = t0.plus(minutes: 60 * 6) // Monday 15:00
+        let sessions = [
+            work(t0),                                // today
+            work(t0 - 6 * 86_400),                   // first day of the range
+            work(t0 - 7 * 86_400),                   // just outside: streaks only
+            work(t0 + 86_400),                       // tomorrow: ignored
+        ]
+        let bypasses = [Bypass(at: t0, minutes: 1, deviceID: "phone")]
+        let s = stats.summary(sessions: sessions, bypasses: bypasses, range: .week, today: today)
+
+        #expect(s.daily.count == 7)
+        #expect(s.from == utc.startOfDay(for: t0) - 6 * 86_400)
+        #expect(s.totalPomodoros == 2)
+        #expect(s.totalFocus == 3000)
+        #expect(s.totalBypasses == 1)
+        #expect(s.averageFocusPerDay == 3000.0 / 7)
+        #expect(s.heatmap.counts.joined().reduce(0, +) == 2)
+        #expect(s.streaks.current == 1)
+        #expect(!s.isEmpty)
+    }
+
+    @Test func emptyHistory() {
+        let s = stats.summary(sessions: [], bypasses: [], range: .quarter, today: t0)
+        #expect(s.daily.count == 91)
+        #expect(s.isEmpty)
+        #expect(s.averageFocusPerDay == 0)
+    }
+
+    @Test func weekdaysStartOnTheCalendarsFirstDay() {
+        #expect(stats.orderedWeekdays == [2, 3, 4, 5, 6, 7, 1])
+        var sunday = utc
+        sunday.firstWeekday = 1
+        #expect(StatsAggregator(calendar: sunday).orderedWeekdays == [1, 2, 3, 4, 5, 6, 7])
+    }
+}

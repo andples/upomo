@@ -139,3 +139,66 @@ public struct StatsAggregator: Sendable {
         calendar.dateInterval(of: .weekOfYear, for: date)?.start
     }
 }
+
+/// The time span shown on the stats screen, ending today.
+public enum StatsRange: String, CaseIterable, Sendable, Identifiable {
+    case week, month, quarter
+
+    public var id: String { rawValue }
+    public var days: Int {
+        switch self {
+        case .week: 7
+        case .month: 30
+        case .quarter: 91
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .week: "7 days"
+        case .month: "30 days"
+        case .quarter: "3 months"
+        }
+    }
+}
+
+/// Everything the stats screen shows for one range.
+public struct StatsSummary: Equatable, Sendable {
+    public var range: StatsRange
+    /// First day of the range (start of day).
+    public var from: Date
+    public var daily: [DailyStat]
+    public var weekly: [WeeklyStat]
+    /// Streaks count all history, not just the range.
+    public var streaks: Streaks
+    /// Pomodoros in the range by weekday and hour.
+    public var heatmap: HourHeatmap
+
+    public var totalPomodoros: Int { daily.reduce(0) { $0 + $1.pomodoros } }
+    public var totalFocus: TimeInterval { daily.reduce(0) { $0 + $1.focus } }
+    public var totalBypasses: Int { daily.reduce(0) { $0 + $1.bypasses } }
+    public var averageFocusPerDay: TimeInterval { daily.isEmpty ? 0 : totalFocus / Double(daily.count) }
+    public var isEmpty: Bool { totalFocus == 0 && totalBypasses == 0 }
+}
+
+extension StatsAggregator {
+    public func summary(sessions: [Session], bypasses: [Bypass], range: StatsRange, today: Date) -> StatsSummary {
+        let last = calendar.startOfDay(for: today)
+        let from = calendar.date(byAdding: .day, value: -(range.days - 1), to: last)!
+        let end = calendar.date(byAdding: .day, value: 1, to: last)!
+        let inRange = sessions.filter { $0.startedAt >= from && $0.startedAt < end }
+        return StatsSummary(
+            range: range,
+            from: from,
+            daily: daily(sessions: inRange, bypasses: bypasses, from: from, to: last),
+            weekly: weekly(sessions: inRange, from: from, to: last),
+            streaks: streaks(sessions: sessions, today: today),
+            heatmap: heatmap(sessions: inRange)
+        )
+    }
+
+    /// Weekday numbers (1 = Sunday) in display order, starting at the calendar's first weekday.
+    public var orderedWeekdays: [Int] {
+        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+    }
+}
