@@ -8,6 +8,7 @@ struct TimerControlsView: View {
 
     private var timer: TimerState { controller.app.timer }
     private var settings: UpomoSettings { controller.settings }
+    private var shortcuts: UpomoSettings.Shortcuts { settings.shortcuts }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -25,6 +26,7 @@ struct TimerControlsView: View {
             HStack(spacing: 8) {
                 primaryButton
                 Button { controller.perform(.skip) } label: { ButtonLabel("Skip") }
+                    .settingsShortcut(shortcuts.skip, help: "Skip to the next phase")
                 stopButton
             }
             .controlSize(.large)
@@ -41,14 +43,14 @@ struct TimerControlsView: View {
         switch controller.status {
         case .running, .overdue:
             Button { controller.perform(.pause) } label: { ButtonLabel("Pause") }
-                .keyboardShortcut(.space, modifiers: [])
+                .settingsShortcut(shortcuts.startPause, help: "Pause")
         case .paused:
             Button { controller.perform(.resume) } label: { ButtonLabel("Resume") }
-                .keyboardShortcut(.space, modifiers: [])
+                .settingsShortcut(shortcuts.startPause, help: "Resume")
                 .buttonStyle(.borderedProminent)
         case .notStarted:
             Button { controller.perform(.start) } label: { ButtonLabel("Start") }
-                .keyboardShortcut(.space, modifiers: [])
+                .settingsShortcut(shortcuts.startPause, help: "Start")
                 .buttonStyle(.borderedProminent)
         }
     }
@@ -60,7 +62,9 @@ struct TimerControlsView: View {
                 controller.perform(.stop)
             }
         } else {
+            // With hold-to-stop friction on, there's no stop key: a keypress would skip the friction.
             Button { controller.perform(.stop) } label: { ButtonLabel("Stop") }
+                .settingsShortcut(settings.gating.requiresHoldToStop ? "" : shortcuts.stop, help: "Stop and reset")
                 .disabled(isReset)
         }
     }

@@ -54,10 +54,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// never set explicitly: a fixed length gets extra system padding and visibly jumps.
     private var widthWhenOpened: CGFloat?
 
+    /// Opens or closes the timer menu (from the global hotkey).
+    func toggle() {
+        guard let button = statusItem.button else { return }
+        togglePopover(button)
+    }
+
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
             popover.performClose(sender)
         } else {
+            // Activate so the in-menu shortcuts (start/pause, skip, stop) receive key presses.
+            NSApp.activate()
             controller.tick()
             refresh()
             widthWhenOpened = sender.fittingSize.width

@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: TimerController!
     private var sync: SyncService!
     private var statusItem: StatusItemController!
+    private var hotKey: GlobalHotKey!
     private var windows: [String: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -42,8 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openStats: { [weak self] in self?.showStats() },
             quit: { NSApp.terminate(nil) }
         )
+        hotKey = GlobalHotKey { [weak self] in self?.statusItem.toggle() }
+        registerHotKey()
         controller.onUpdate = { [weak self] in self?.statusItem.refresh() }
-        controller.onChange = { [weak self] changes in self?.sync.broadcast(changes) }
+        controller.onChange = { [weak self] changes in
+            self?.sync.broadcast(changes)
+            if changes.contains(.library) { self?.registerHotKey() }
+        }
         controller.start()
         sync.start()
 
@@ -52,6 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.controller.tick() }
+        }
+    }
+
+    private func registerHotKey() {
+        let shortcut = controller.settings.shortcuts.openMenu
+        if !hotKey.register(shortcut) {
+            controller.lastError = "Couldn't use \(KeyShortcut(shortcut)?.display ?? shortcut) to open the timer: another app may already use it."
         }
     }
 

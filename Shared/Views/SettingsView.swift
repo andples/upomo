@@ -22,6 +22,9 @@ struct SettingsView: View {
             phaseEndSection
             idleNudgeSection
             displaySection
+            #if os(macOS)
+            shortcutsSection
+            #endif
             gatingSection
             if let sync {
                 SyncSettingsSection(sync: sync)
@@ -156,6 +159,25 @@ struct SettingsView: View {
         }
     }
 
+    #if os(macOS)
+    private var shortcutsSection: some View {
+        let shortcuts = controller.settings.shortcuts
+        return Section {
+            ShortcutRecorder(title: "Open timer menu (from any app)", value: binding(\.shortcuts.openMenu), systemWide: true)
+            ShortcutRecorder(
+                title: "Start / pause", value: binding(\.shortcuts.startPause),
+                taken: [shortcuts.skip, shortcuts.stop]
+            )
+            ShortcutRecorder(title: "Skip", value: binding(\.shortcuts.skip), taken: [shortcuts.startPause, shortcuts.stop])
+            ShortcutRecorder(title: "Stop", value: binding(\.shortcuts.stop), taken: [shortcuts.startPause, shortcuts.skip])
+        } header: {
+            Text("Keyboard shortcuts")
+        } footer: {
+            Text("Click a shortcut, then press the keys. ⌫ removes it, ⎋ cancels. Start, skip and stop work only while the timer menu is open; stop has no key while “hold to stop” is on.")
+        }
+    }
+    #endif
+
     private var gatingSection: some View {
         Section {
             Picker("Mode", selection: binding(\.gating.mode)) {
@@ -230,6 +252,78 @@ struct SettingsView: View {
         }
     }
 }
+
+#if os(macOS)
+/// Records a shortcut from the next key press.
+private struct ShortcutRecorder: View {
+    let title: String
+    @Binding var value: String
+    /// System-wide shortcuts need ⌘, ⌃ or ⌥ so they don't swallow normal typing.
+    var systemWide = false
+    /// Other shortcuts in the same group, which this one can't duplicate.
+    var taken: [String] = []
+
+    @State private var recording = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        LabeledContent(title) {
+            Button(recording ? "Press keys…" : (KeyShortcut(value)?.display ?? "None")) {
+                recording ? stopRecording() : startRecording()
+            }
+            .font(.body.monospaced())
+        }
+        .onDisappear(perform: stopRecording)
+    }
+
+    private func startRecording() {
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { handle(event) }
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        recording = false
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handle(_ event: NSEvent) {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        var modifiers: Set<KeyShortcut.Modifier> = []
+        if flags.contains(.command) { modifiers.insert(.command) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.control) { modifiers.insert(.control) }
+
+        let named: [UInt16: String] = [
+            49: "space", 36: "return", 48: "tab", 53: "escape", 51: "delete",
+            126: "up", 125: "down", 123: "left", 124: "right",
+        ]
+        if modifiers.isEmpty, event.keyCode == 53 { return stopRecording() } // ⎋ cancels
+        if modifiers.isEmpty, event.keyCode == 51 { // ⌫ clears
+            value = ""
+            return stopRecording()
+        }
+        let key = named[event.keyCode] ?? event.charactersIgnoringModifiers?.lowercased() ?? ""
+        guard let shortcut = KeyShortcut(key: key, modifiers: modifiers).validated,
+              !systemWide || shortcut.hasCommandLikeModifier,
+              !taken.compactMap(KeyShortcut.init).contains(shortcut) else {
+            NSSound.beep()
+            return
+        }
+        value = shortcut.text
+        stopRecording()
+    }
+}
+
+private extension KeyShortcut {
+    /// Round-trips through text so only shortcuts settings accept are recorded.
+    var validated: KeyShortcut? { KeyShortcut(text) }
+}
+#endif
 
 /// Device-local sync options (not exported with profiles).
 private struct SyncSettingsSection: View {
