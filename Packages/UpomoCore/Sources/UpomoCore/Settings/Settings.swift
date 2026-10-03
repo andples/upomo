@@ -1,0 +1,260 @@
+import Foundation
+
+/// One settings profile. Every user-facing behaviour lives here and round-trips through JSON.
+///
+/// Decoding is lenient: unknown keys are ignored and missing keys fall back to defaults.
+/// Values that are present but malformed (wrong type, unknown enum case) fail decoding.
+public struct Settings: Codable, Equatable, Sendable {
+    public static let currentSchemaVersion = 1
+
+    public var schemaVersion: Int
+    public var name: String
+    public var durations: Durations
+    public var autoStart: AutoStart
+    public var phaseEnd: PhaseEnd
+    public var idleNudge: [IdleNudgeStep]
+    public var gating: Gating
+
+    public init(
+        name: String = "Default",
+        durations: Durations = Durations(),
+        autoStart: AutoStart = AutoStart(),
+        phaseEnd: PhaseEnd = PhaseEnd(),
+        idleNudge: [IdleNudgeStep] = IdleNudgeStep.defaults,
+        gating: Gating = Gating()
+    ) {
+        self.schemaVersion = Self.currentSchemaVersion
+        self.name = name
+        self.durations = durations
+        self.autoStart = autoStart
+        self.phaseEnd = phaseEnd
+        self.idleNudge = idleNudge
+        self.gating = gating
+    }
+
+    public static let `default` = Settings()
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Settings.default
+        schemaVersion = try c.decode(.schemaVersion, default: Self.currentSchemaVersion)
+        name = try c.decode(.name, default: d.name)
+        durations = try c.decode(.durations, default: d.durations)
+        autoStart = try c.decode(.autoStart, default: d.autoStart)
+        phaseEnd = try c.decode(.phaseEnd, default: d.phaseEnd)
+        idleNudge = try c.decode(.idleNudge, default: d.idleNudge)
+        gating = try c.decode(.gating, default: d.gating)
+    }
+
+    /// Whether the given phase starts by itself when the previous one ends.
+    public func autoStarts(_ phase: Phase) -> Bool {
+        phase.isBreak ? autoStart.breaks : autoStart.work
+    }
+
+    // MARK: - Sections
+
+    public struct Durations: Codable, Equatable, Sendable {
+        public var workMin: Double
+        public var shortBreakMin: Double
+        public var longBreakMin: Double
+        /// A long break replaces the short break after every N work blocks.
+        public var longBreakEvery: Int
+        public var longBreakEnabled: Bool
+
+        public init(
+            workMin: Double = 25,
+            shortBreakMin: Double = 5,
+            longBreakMin: Double = 15,
+            longBreakEvery: Int = 4,
+            longBreakEnabled: Bool = true
+        ) {
+            self.workMin = workMin
+            self.shortBreakMin = shortBreakMin
+            self.longBreakMin = longBreakMin
+            self.longBreakEvery = longBreakEvery
+            self.longBreakEnabled = longBreakEnabled
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = Durations()
+            workMin = try c.decode(.workMin, default: d.workMin)
+            shortBreakMin = try c.decode(.shortBreakMin, default: d.shortBreakMin)
+            longBreakMin = try c.decode(.longBreakMin, default: d.longBreakMin)
+            longBreakEvery = try c.decode(.longBreakEvery, default: d.longBreakEvery)
+            longBreakEnabled = try c.decode(.longBreakEnabled, default: d.longBreakEnabled)
+        }
+
+        /// Length of a phase in seconds.
+        public func duration(for phase: Phase) -> TimeInterval {
+            switch phase {
+            case .work: workMin * 60
+            case .shortBreak: shortBreakMin * 60
+            case .longBreak: longBreakMin * 60
+            }
+        }
+    }
+
+    public struct AutoStart: Codable, Equatable, Sendable {
+        public var breaks: Bool
+        public var work: Bool
+
+        public init(breaks: Bool = false, work: Bool = false) {
+            self.breaks = breaks
+            self.work = work
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = AutoStart()
+            breaks = try c.decode(.breaks, default: d.breaks)
+            work = try c.decode(.work, default: d.work)
+        }
+    }
+
+    public enum AlertSound: String, Codable, Sendable, CaseIterable {
+        case none
+        case soft
+        case standard
+    }
+
+    /// What happens the moment a phase ends.
+    public struct PhaseEnd: Codable, Equatable, Sendable {
+        public var color: Bool
+        public var sound: AlertSound
+        public var haptic: Bool
+        public var banner: Bool
+
+        public init(color: Bool = true, sound: AlertSound = .soft, haptic: Bool = true, banner: Bool = false) {
+            self.color = color
+            self.sound = sound
+            self.haptic = haptic
+            self.banner = banner
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = PhaseEnd()
+            color = try c.decode(.color, default: d.color)
+            sound = try c.decode(.sound, default: d.sound)
+            haptic = try c.decode(.haptic, default: d.haptic)
+            banner = try c.decode(.banner, default: d.banner)
+        }
+    }
+
+    public enum NudgeType: String, Codable, Sendable, CaseIterable {
+        /// Tint the menu bar title / Live Activity.
+        case color
+        /// Post a notification banner.
+        case banner
+    }
+
+    /// One step of the idle nudge: fires `afterMin` minutes after a phase ended with the next one not started.
+    public struct IdleNudgeStep: Codable, Equatable, Sendable {
+        public static let defaultColor = "#FFD60A"
+
+        public var enabled: Bool
+        public var afterMin: Double
+        public var type: NudgeType
+        /// Hex colour for `.color` steps.
+        public var color: String
+        /// Repeat the step every `repeatEveryMin` until the next phase starts (obtrusive; off by default).
+        public var repeats: Bool
+        public var repeatEveryMin: Double
+        public var sound: Bool
+
+        public init(
+            enabled: Bool = true,
+            afterMin: Double,
+            type: NudgeType,
+            color: String = IdleNudgeStep.defaultColor,
+            repeats: Bool = false,
+            repeatEveryMin: Double = 5,
+            sound: Bool = false
+        ) {
+            self.enabled = enabled
+            self.afterMin = afterMin
+            self.type = type
+            self.color = color
+            self.repeats = repeats
+            self.repeatEveryMin = repeatEveryMin
+            self.sound = sound
+        }
+
+        public static let defaults: [IdleNudgeStep] = [
+            IdleNudgeStep(afterMin: 5, type: .color),
+            IdleNudgeStep(afterMin: 15, type: .banner),
+        ]
+
+        enum CodingKeys: String, CodingKey {
+            case enabled, afterMin, type, color
+            case repeats = "repeat"
+            case repeatEveryMin, sound
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            enabled = try c.decode(.enabled, default: true)
+            afterMin = try c.decode(.afterMin, default: 5)
+            type = try c.decode(.type, default: .color)
+            color = try c.decode(.color, default: Self.defaultColor)
+            repeats = try c.decode(.repeats, default: false)
+            repeatEveryMin = try c.decode(.repeatEveryMin, default: 5)
+            sound = try c.decode(.sound, default: false)
+        }
+    }
+
+    public enum GatingMode: String, Codable, Sendable, CaseIterable {
+        /// Shield with "open for N min"; bypasses are logged.
+        case nudge
+        /// Shield with no bypass.
+        case strict
+        /// Strict, and stopping the timer requires holding the stop button.
+        case strictHoldToStop
+    }
+
+    public enum BreakGating: String, Codable, Sendable, CaseIterable {
+        case off
+        case sameList
+        case separateList
+    }
+
+    /// Phone gating options. Blocked-app selections are opaque device tokens and are not exported.
+    public struct Gating: Codable, Equatable, Sendable {
+        public var mode: GatingMode
+        public var bypassMinutes: Double
+        public var holdToStopSeconds: Double
+        public var duringBreaks: BreakGating
+
+        public init(
+            mode: GatingMode = .nudge,
+            bypassMinutes: Double = 1,
+            holdToStopSeconds: Double = 5,
+            duringBreaks: BreakGating = .off
+        ) {
+            self.mode = mode
+            self.bypassMinutes = bypassMinutes
+            self.holdToStopSeconds = holdToStopSeconds
+            self.duringBreaks = duringBreaks
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = Gating()
+            mode = try c.decode(.mode, default: d.mode)
+            bypassMinutes = try c.decode(.bypassMinutes, default: d.bypassMinutes)
+            holdToStopSeconds = try c.decode(.holdToStopSeconds, default: d.holdToStopSeconds)
+            duringBreaks = try c.decode(.duringBreaks, default: d.duringBreaks)
+        }
+
+        /// Whether stopping the timer needs a hold gesture.
+        public var requiresHoldToStop: Bool { mode == .strictHoldToStop }
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Decodes `key`, or returns `fallback` when the key is missing or null.
+    func decode<T: Decodable>(_ key: Key, default fallback: @autoclosure () -> T) throws -> T {
+        try decodeIfPresent(T.self, forKey: key) ?? fallback()
+    }
+}

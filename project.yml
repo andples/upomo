@@ -1,0 +1,58 @@
+# XcodeGen spec. Generate the project with `xcodegen` (the .xcodeproj is not checked in).
+name: upomo
+
+options:
+  bundleIdPrefix: dev.andples.upomo
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    # Set your (free) personal team in Xcode > Signing & Capabilities, or here.
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  UpomoCore:
+    path: Packages/UpomoCore
+
+targets:
+  UpomoMac:
+    type: application
+    platform: macOS
+    sources:
+      - Apps/macOS
+    dependencies:
+      - package: UpomoCore
+    info:
+      path: Apps/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: upomo
+        LSUIElement: true # menu bar only, no Dock icon
+    settings:
+      base:
+        PRODUCT_NAME: upomo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.andples.upomo.mac
+
+  UpomoiOS:
+    type: application
+    platform: iOS
+    sources:
+      - Apps/iOS
+    dependencies:
+      - package: UpomoCore
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: upomo
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_NAME: upomo
+        PRODUCT_BUNDLE_IDENTIFIER: dev.andples.upomo
+        TARGETED_DEVICE_FAMILY: "1"

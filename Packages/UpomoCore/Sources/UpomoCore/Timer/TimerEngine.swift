@@ -1,0 +1,178 @@
+import Foundation
+
+public enum TimerAction: String, Codable, Sendable, CaseIterable {
+    case start, pause, resume, skip, stop
+}
+
+/// The outcome of a transition: the new state plus any blocks it finished, to append to history.
+public struct TimerTransition: Equatable, Sendable {
+    public var state: TimerState
+    public var sessions: [Session]
+
+    public init(state: TimerState, sessions: [Session] = []) {
+        self.state = state
+        self.sessions = sessions
+    }
+}
+
+/// Pure timer transitions. No clocks, no side effects: callers pass `now` and persist the result.
+///
+/// Every action first catches the state up with `advance`, so phases that ended while the
+/// app was asleep are recorded before the action applies. Actions that don't apply in the
+/// current status leave the state untouched (including `updatedAt`, so sync isn't disturbed).
+public struct TimerEngine: Sendable {
+    public var settings: Settings
+    public var deviceID: String
+
+    /// Upper bound on phases replayed by one `advance`, to stay bounded after very long sleeps.
+    static let maxCatchUpPhases = 2_000
+
+    public init(settings: Settings, deviceID: String) {
+        self.settings = settings
+        self.deviceID = deviceID
+    }
+
+    public func perform(_ action: TimerAction, on state: TimerState, now: Date) -> TimerTransition {
+        switch action {
+        case .start: start(state, now: now)
+        case .pause: pause(state, now: now)
+        case .resume: resume(state, now: now)
+        case .skip: skip(state, now: now)
+        case .stop: stop(state, now: now)
+        }
+    }
+
+    /// Records every phase whose end has passed and moves on, auto-starting phases per settings.
+    ///
+    /// Automatic transitions are stamped with the phase end time rather than `now`, so a device that
+    /// catches up late never overrides a user action taken elsewhere after the phase ended.
+    public func advance(_ state: TimerState, now: Date) -> TimerTransition {
+        var state = state
+        var sessions: [Session] = []
+        var replayed = 0
+        while state.pausedAt == nil, state.duration > 0, let end = state.endDate, end <= now,
+              replayed < Self.maxCatchUpPhases {
+            sessions.append(session(for: state, endedAt: end, completed: true))
+            state = nextPhase(after: state, endedAt: end)
+            stamp(&state, at: end)
+            replayed += 1
+        }
+        return TimerTransition(state: state, sessions: sessions)
+    }
+
+    public func start(_ state: TimerState, now: Date) -> TimerTransition {
+        var t = advance(state, now: now)
+        guard t.state.status(at: now) == .notStarted else { return t }
+        t.state.duration = settings.durations.duration(for: t.state.phase)
+        t.state.startedAt = now
+        t.state.idleSince = nil
+        stamp(&t.state, at: now)
+        return t
+    }
+
+    public func pause(_ state: TimerState, now: Date) -> TimerTransition {
+        var t = advance(state, now: now)
+        guard t.state.status(at: now) == .running else { return t }
+        t.state.pausedAt = now
+        stamp(&t.state, at: now)
+        return t
+    }
+
+    public func resume(_ state: TimerState, now: Date) -> TimerTransition {
+        var t = advance(state, now: now)
+        guard let pausedAt = t.state.pausedAt else { return t }
+        t.state.pausedTotal += max(0, now.timeIntervalSince(pausedAt))
+        t.state.pausedAt = nil
+        stamp(&t.state, at: now)
+        return t
+    }
+
+    /// Ends the current phase now (recording it as incomplete if it had started) and moves to the next.
+    public func skip(_ state: TimerState, now: Date) -> TimerTransition {
+        var t = advance(state, now: now)
+        if t.state.startedAt != nil {
+            t.sessions.append(session(for: t.state, endedAt: now, completed: false))
+        }
+        t.state = nextPhase(after: t.state, endedAt: now)
+        stamp(&t.state, at: now)
+        return t
+    }
+
+    /// Abandons the current phase (recording it as incomplete if it had started) and resets to a fresh set.
+    /// No idle nudges follow a stop.
+    public func stop(_ state: TimerState, now: Date) -> TimerTransition {
+        var t = advance(state, now: now)
+        let fresh = TimerState.initial(settings: settings, now: now, deviceID: deviceID)
+        let isAlreadyReset = t.state.phase == .work && t.state.cycleIndex == 0
+            && t.state.startedAt == nil && t.state.idleSince == nil
+        guard !isAlreadyReset else { return t }
+        if t.state.startedAt != nil {
+            t.sessions.append(session(for: t.state, endedAt: now, completed: false))
+        }
+        t.state = fresh
+        return t
+    }
+
+    // MARK: - Helpers
+
+    /// The phase that follows `state`, either started at `endedAt` (auto-start) or waiting with `idleSince`.
+    func nextPhase(after state: TimerState, endedAt: Date) -> TimerState {
+        let durations = settings.durations
+        let every = max(1, durations.longBreakEvery)
+        var phase: Phase
+        var cycleIndex = state.cycleIndex
+
+        switch state.phase {
+        case .work:
+            cycleIndex += 1
+            if cycleIndex >= every {
+                if durations.longBreakEnabled {
+                    phase = .longBreak
+                } else {
+                    phase = .shortBreak
+                    cycleIndex = 0
+                }
+            } else {
+                phase = .shortBreak
+            }
+        case .shortBreak:
+            phase = .work
+        case .longBreak:
+            phase = .work
+            cycleIndex = 0
+        }
+
+        var next = TimerState(
+            phase: phase,
+            cycleIndex: cycleIndex,
+            duration: durations.duration(for: phase),
+            updatedAt: state.updatedAt,
+            updatedBy: state.updatedBy
+        )
+        if settings.autoStarts(phase) {
+            next.startedAt = endedAt
+        } else {
+            next.idleSince = endedAt
+        }
+        return next
+    }
+
+    func session(for state: TimerState, endedAt: Date, completed: Bool) -> Session {
+        let startedAt = state.startedAt ?? endedAt
+        return Session(
+            id: Session.blockID(phase: state.phase, startedAt: startedAt),
+            phase: state.phase,
+            startedAt: startedAt,
+            endedAt: endedAt,
+            plannedDuration: state.duration,
+            activeDuration: completed ? state.duration : state.elapsed(at: endedAt),
+            completed: completed,
+            deviceID: deviceID
+        )
+    }
+
+    private func stamp(_ state: inout TimerState, at date: Date) {
+        state.updatedAt = date
+        state.updatedBy = deviceID
+    }
+}
