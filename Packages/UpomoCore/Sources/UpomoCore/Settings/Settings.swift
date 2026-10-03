@@ -14,6 +14,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var phaseEnd: PhaseEnd
     public var idleNudge: [IdleNudgeStep]
     public var gating: Gating
+    public var display: Display
 
     public init(
         name: String = "Default",
@@ -21,7 +22,8 @@ public struct Settings: Codable, Equatable, Sendable {
         autoStart: AutoStart = AutoStart(),
         phaseEnd: PhaseEnd = PhaseEnd(),
         idleNudge: [IdleNudgeStep] = IdleNudgeStep.defaults,
-        gating: Gating = Gating()
+        gating: Gating = Gating(),
+        display: Display = Display()
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.name = name
@@ -30,6 +32,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.phaseEnd = phaseEnd
         self.idleNudge = idleNudge
         self.gating = gating
+        self.display = display
     }
 
     public static let `default` = Settings()
@@ -44,6 +47,7 @@ public struct Settings: Codable, Equatable, Sendable {
         phaseEnd = try c.decode(.phaseEnd, default: d.phaseEnd)
         idleNudge = try c.decode(.idleNudge, default: d.idleNudge)
         gating = try c.decode(.gating, default: d.gating)
+        display = try c.decode(.display, default: d.display)
     }
 
     /// Whether the given phase starts by itself when the previous one ends.
@@ -120,13 +124,24 @@ public struct Settings: Codable, Equatable, Sendable {
 
     /// What happens the moment a phase ends.
     public struct PhaseEnd: Codable, Equatable, Sendable {
+        public static let defaultHighlightColor = "#30D158"
+
+        /// Tint the indicator with `highlightColor` while the next phase waits to be started.
         public var color: Bool
+        public var highlightColor: String
         public var sound: AlertSound
         public var haptic: Bool
         public var banner: Bool
 
-        public init(color: Bool = true, sound: AlertSound = .soft, haptic: Bool = true, banner: Bool = false) {
+        public init(
+            color: Bool = true,
+            highlightColor: String = PhaseEnd.defaultHighlightColor,
+            sound: AlertSound = .soft,
+            haptic: Bool = true,
+            banner: Bool = false
+        ) {
             self.color = color
+            self.highlightColor = highlightColor
             self.sound = sound
             self.haptic = haptic
             self.banner = banner
@@ -136,9 +151,28 @@ public struct Settings: Codable, Equatable, Sendable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             let d = PhaseEnd()
             color = try c.decode(.color, default: d.color)
+            highlightColor = try c.decode(.highlightColor, default: d.highlightColor)
             sound = try c.decode(.sound, default: d.sound)
             haptic = try c.decode(.haptic, default: d.haptic)
             banner = try c.decode(.banner, default: d.banner)
+        }
+    }
+
+    /// How the timer is shown in the Mac menu bar (and other compact places).
+    public struct Display: Codable, Equatable, Sendable {
+        public var showSeconds: Bool
+        public var showPhaseIcon: Bool
+
+        public init(showSeconds: Bool = true, showPhaseIcon: Bool = true) {
+            self.showSeconds = showSeconds
+            self.showPhaseIcon = showPhaseIcon
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = Display()
+            showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
+            showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
         }
     }
 

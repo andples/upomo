@@ -99,6 +99,9 @@ public enum SettingsIO {
                 problems.append("idleNudge[\(i)].color must be a hex colour like #FFD60A")
             }
         }
+        if !isHexColor(settings.phaseEnd.highlightColor) {
+            problems.append("phaseEnd.highlightColor must be a hex colour like #30D158")
+        }
         let g = settings.gating
         if !(g.bypassMinutes > 0 && g.bypassMinutes <= 60) {
             problems.append("gating.bypassMinutes must be between 0 and 60")

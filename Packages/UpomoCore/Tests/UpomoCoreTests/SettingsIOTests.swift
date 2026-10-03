@@ -29,12 +29,13 @@ import Testing
             name: "Deep work",
             durations: .init(workMin: 50, shortBreakMin: 10, longBreakMin: 30, longBreakEvery: 3, longBreakEnabled: false),
             autoStart: .init(breaks: true, work: false),
-            phaseEnd: .init(color: false, sound: .standard, haptic: false, banner: true),
+            phaseEnd: .init(color: false, highlightColor: "#0A84FF", sound: .standard, haptic: false, banner: true),
             idleNudge: [
                 .init(enabled: false, afterMin: 0.5, type: .color, color: "#FF0000"),
                 .init(afterMin: 2, type: .banner, repeats: true, repeatEveryMin: 1, sound: true),
             ],
-            gating: .init(mode: .strictHoldToStop, bypassMinutes: 3, holdToStopSeconds: 10, duringBreaks: .separateList)
+            gating: .init(mode: .strictHoldToStop, bypassMinutes: 3, holdToStopSeconds: 10, duringBreaks: .separateList),
+            display: .init(showSeconds: false, showPhaseIcon: false)
         )
     }
 
@@ -101,6 +102,7 @@ import Testing
             (#"{ "gating": { "bypassMinutes": 0 } }"#, "gating.bypassMinutes"),
             (#"{ "gating": { "holdToStopSeconds": 600 } }"#, "gating.holdToStopSeconds"),
             (#"{ "name": "   " }"#, "name"),
+            (#"{ "phaseEnd": { "highlightColor": "green" } }"#, "phaseEnd.highlightColor"),
         ]
         for (json, field) in cases {
             do {

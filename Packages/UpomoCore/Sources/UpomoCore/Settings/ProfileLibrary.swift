@@ -34,6 +34,7 @@ public struct ProfileLibrary: Encodable, Equatable, Sendable {
         set { update(activeID, settings: newValue) }
     }
 
+    @discardableResult
     public mutating func add(_ settings: Settings, activate: Bool = false) -> UUID {
         let profile = Profile(settings: settings)
         profiles.append(profile)
