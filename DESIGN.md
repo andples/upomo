@@ -62,7 +62,7 @@ upomo/
 
 Key principles:
 - **Timers are timestamps.** Each device computes `remaining = startedAt + duration − now`. Nothing ticks over the network.
-- **Local-first.** SwiftData stores sessions and the current state on each device. Sync goes through a `SyncTransport` protocol:
+- **Local-first.** Each device stores its profiles, current state and history as JSON files in Application Support (`FileStore` in UpomoCore). This replaced SwiftData during milestone 2: plain Codable files are covered by `swift test`, need no schema migrations beyond the settings one, and merge directly as arrays on sync. Sync goes through a `SyncTransport` protocol:
   - `MultipeerTransport` (free phase): Wi-Fi/Bluetooth, no internet needed.
   - `CloudKitTransport` (paid phase). Both can run at the same time.
 - **Each device schedules its own alerts** (local notifications and Live Activity updates) from `NudgePlanner`. Alerts therefore work offline.
@@ -117,7 +117,7 @@ Key principles:
    - MultipeerConnectivity transport with Bonjour service declarations and local network permission.
    - Merge on connect, live updates while both apps are active.
    - Limitation: if the iPhone app is backgrounded, it catches up when it is next opened.
-5. **Stats:** Swift Charts covering all four stat types, read from SwiftData sessions.
+5. **Stats:** Swift Charts covering all four stat types, read from the stored sessions.
 
 **Paid phase (after buying the account):**
 6. **Gating:**
@@ -134,6 +134,10 @@ Key principles:
 8. **App Store prep:**
    - Onboarding, Screen Time permission explanation, privacy manifest.
    - Request the Family Controls *distribution* entitlement from Apple.
+
+## Known limitations (free phase)
+- **iPhone in the background:** the app is suspended, so the subtle phase-end chime and haptic only play while it is open. The Live Activity keeps counting down and turns yellow on time (via `staleDate`); turning on "Banner notification" gives an audible alert. Auto-started phases advance in the Live Activity only when the app next runs.
+- **Live Activity at phase end:** it shows `0:00` until the yellow nudge; the green "ready" highlight appears once the app has run after the phase ended.
 
 ## Risks / verify early
 - **Live Activity:** confirm it works on a free personal team, and that `isStale` re-renders without an app update (M3).
