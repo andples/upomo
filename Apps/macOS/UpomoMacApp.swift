@@ -16,6 +16,7 @@ struct UpomoMacApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: TimerController!
+    private var sync: SyncService!
     private var statusItem: StatusItemController!
     private var settingsWindow: NSWindow?
 
@@ -33,13 +34,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notifications: NotificationScheduler(),
             feedback: MacFeedback()
         )
+        sync = SyncService(controller: controller)
         statusItem = StatusItemController(
             controller: controller,
+            sync: sync,
             openSettings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) }
         )
         controller.onUpdate = { [weak self] in self?.statusItem.refresh() }
+        controller.onChange = { [weak self] changes in self?.sync.broadcast(changes) }
         controller.start()
+        sync.start()
 
         // Catch up immediately after the Mac wakes rather than on the next tick.
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -51,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(controller: controller)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(controller: controller, sync: sync)))
             window.title = "upomo Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(NSSize(width: 520, height: 680))

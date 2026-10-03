@@ -107,6 +107,12 @@ final class TimerController {
         commit(app.importProfiles(try SettingsIO.importFile(data)))
     }
 
+    /// Applies a snapshot received from another device.
+    func merge(_ snapshot: SyncSnapshot) {
+        now = Date()
+        commit(app.merge(snapshot))
+    }
+
     func exportActiveProfile() throws -> Data { try SettingsIO.export(settings) }
     func exportAllProfiles() throws -> Data { try SettingsIO.export(app.library) }
 

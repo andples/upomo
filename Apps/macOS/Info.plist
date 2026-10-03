@@ -22,5 +22,12 @@
 	<string>1</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_upomo-sync._tcp</string>
+		<string>_upomo-sync._udp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>upomo finds your other devices on the local network to keep the timer in sync.</string>
 </dict>
 </plist>

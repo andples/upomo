@@ -6,6 +6,7 @@ import UpomoCore
 /// Edits apply immediately and are saved.
 struct SettingsView: View {
     let controller: TimerController
+    var sync: SyncService?
 
     @State private var isImporting = false
     @State private var exportDocument: JSONDocument?
@@ -22,6 +23,9 @@ struct SettingsView: View {
             idleNudgeSection
             displaySection
             gatingSection
+            if let sync {
+                SyncSettingsSection(sync: sync)
+            }
         }
         .formStyle(.grouped)
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
@@ -221,6 +225,48 @@ struct SettingsView: View {
         } catch {
             controller.lastError = "Import failed: \(error.localizedDescription)"
         }
+    }
+}
+
+/// Device-local sync options (not exported with profiles).
+private struct SyncSettingsSection: View {
+    @Bindable var sync: SyncService
+    @State private var draft = ""
+
+    var body: some View {
+        Section {
+            Toggle("Sync with nearby devices", isOn: $sync.isEnabled)
+            if sync.isEnabled {
+                HStack {
+                    TextField("Pairing code", text: $draft)
+                        .autocorrectionDisabled()
+                        .onSubmit(commit)
+                        .font(.body.monospaced())
+                    Button("Generate") {
+                        draft = PairingCode.generate()
+                        commit()
+                    }
+                }
+                .onChange(of: sync.pairingCode, initial: true) { draft = sync.pairingCode }
+                LabeledContent("Status", value: status)
+            }
+        } header: {
+            Text("Sync (this device)")
+        } footer: {
+            Text("Enter the same code on your Mac and iPhone. They sync over Wi-Fi or Bluetooth, no internet needed. The code stays on this device and isn't exported.")
+        }
+    }
+
+    private var status: String {
+        if !PairingCode.isUsable(sync.pairingCode) { return "Set a code of 4+ letters or digits" }
+        if !sync.connectedPeers.isEmpty { return "Connected to " + sync.connectedPeers.joined(separator: ", ") }
+        return sync.isActive ? "Looking for devices…" : "Paused"
+    }
+
+    private func commit() {
+        let code = PairingCode.normalize(draft)
+        draft = code
+        if code != sync.pairingCode { sync.pairingCode = code }
     }
 }
 

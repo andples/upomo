@@ -12,7 +12,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
 
-    init(controller: TimerController, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
+    init(controller: TimerController, sync: SyncService, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
         self.controller = controller
         super.init()
 
@@ -20,6 +20,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.delegate = self
         let hosting = NSHostingController(rootView: PopoverView(
             controller: controller,
+            sync: sync,
             openSettings: { [weak self] in
                 self?.popover.performClose(nil)
                 openSettings()
@@ -107,6 +108,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 /// Popover content: the shared timer controls plus Mac-only actions.
 private struct PopoverView: View {
     let controller: TimerController
+    let sync: SyncService
     let openSettings: () -> Void
     let quit: () -> Void
 
@@ -115,10 +117,15 @@ private struct PopoverView: View {
             TimerControlsView(controller: controller)
             Divider()
             HStack {
-                Text("Profile: \(controller.settings.name)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Profile: \(controller.settings.name)")
+                    if !sync.connectedPeers.isEmpty {
+                        Label("Synced with \(sync.connectedPeers.joined(separator: ", "))", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
                 Spacer()
                 Button("Settings…", action: openSettings)
                     .keyboardShortcut(",")
