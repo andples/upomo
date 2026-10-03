@@ -95,6 +95,7 @@ Key principles:
   - Missing keys fall back to defaults.
   - `schemaVersion` drives migrations.
   - Blocked-app selections are opaque device tokens, so they are **not** exported, only the mode and options.
+  - Sync options (on/off and the pairing code) are device-local and **not** exported: the code is a secret shared only between your own devices. Peers prove they know it with an HMAC of both device IDs; the code itself is never sent.
 - **Import/export UI:** share sheet / `.fileExporter` / `.fileImporter`, plus a custom file type `.upomo.json`.
 - **Profiles:** multiple named profiles, one active. The active profile syncs between devices.
 
