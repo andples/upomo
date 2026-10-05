@@ -330,6 +330,7 @@ private extension KeyShortcut {
 private struct SyncSettingsSection: View {
     @Bindable var sync: SyncService
     @State private var draft = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         Section {
@@ -338,14 +339,28 @@ private struct SyncSettingsSection: View {
                 HStack {
                     TextField("Pairing code", text: $draft)
                         .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.characters)
+                        .keyboardType(.asciiCapable)
+                        #endif
+                        .focused($focused)
                         .onSubmit(commit)
                         .font(.body.monospaced())
+                        // Save without needing return: once a full code is typed, on leaving the
+                        // field, or when Settings closes.
+                        .onChange(of: draft) {
+                            if PairingCode.normalize(draft).count == PairingCode.length { commit() }
+                        }
+                        .onChange(of: focused) { if !focused { commit() } }
+                        .onDisappear(perform: commit)
                     Button("Generate") {
                         draft = PairingCode.generate()
                         commit()
                     }
                 }
-                .onChange(of: sync.pairingCode, initial: true) { draft = sync.pairingCode }
+                .onChange(of: sync.pairingCode, initial: true) {
+                    if PairingCode.normalize(draft) != sync.pairingCode { draft = sync.pairingCode }
+                }
                 LabeledContent("Status", value: status)
             }
         } header: {
@@ -363,7 +378,7 @@ private struct SyncSettingsSection: View {
 
     private func commit() {
         let code = PairingCode.normalize(draft)
-        draft = code
+        if draft != code { draft = code }
         if code != sync.pairingCode { sync.pairingCode = code }
     }
 }
