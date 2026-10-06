@@ -140,6 +140,10 @@ Key principles:
 - **iPhone in the background:** the app is suspended, so the subtle phase-end chime and haptic only play while it is open. The Live Activity keeps counting down and turns yellow on time (via `staleDate`); turning on "Banner notification" gives an audible alert. Auto-started phases advance in the Live Activity only when the app next runs.
 - **Live Activity at phase end:** it shows `0:00` until the yellow nudge; the green "ready" highlight appears once the app has run after the phase ended.
 
+- **iPhone Live Activity mirrored on the Mac** (investigated 2026-10-06): on macOS 26+, iPhone Live Activities appear in the Mac menu bar automatically (iPhone Mirroring / Continuity), so with sync on the Mac shows upomo's own icon *and* the phone's timer pill. ActivityKit has no API to keep an activity off the Mac (WWDC26 "Live Activities essentials" only covers `.supplementalActivityFamilies([.small])` for Watch/CarPlay), so this is left to the user:
+  - Mac: System Settings → "Allow Live Activities from iPhone" off (affects all apps), or close the pill once — upomo keeps one activity across phases until Stop, so one dismissal lasts the session.
+  - Not done: an upomo option to end the activity while synced with a Mac, because it would also hide it on the phone's Lock Screen. Revisit if Apple adds a per-activity Mac opt-out.
+
 ## Risks / verify early
 - **Live Activity:** confirm it works on a free personal team, and that `isStale` re-renders without an app update (M3).
 - **Multipeer:** behaviour when one app is backgrounded (M4).
