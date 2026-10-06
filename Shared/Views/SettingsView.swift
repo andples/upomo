@@ -52,8 +52,13 @@ struct SettingsView: View {
     @State private var exportDocument: JSONDocument?
     @State private var exportFilename = ""
     @State private var confirmDelete = false
+    @State private var query = ""
+    /// The setting a search result jumped to; flashed and scrolled into view.
+    @State private var highlight: String?
     #if os(macOS)
     @State private var selectedPage: SettingsPage = .timer
+    @State private var resultIndex = 0
+    @FocusState private var searchFocused: Bool
     #endif
 
     private var library: ProfileLibrary { controller.app.library }
@@ -72,38 +77,187 @@ struct SettingsView: View {
             )
     }
 
-    @ViewBuilder private var pageList: some View {
+    private var results: [SettingsSearchItem] {
         #if os(macOS)
-        TabView(selection: $selectedPage) {
-            ForEach(pages) { page in
-                pageForm(page)
-                    .tabItem { Label(page.title, systemImage: page.icon) }
-                    .tag(page)
-            }
-        }
+        SettingsSearch.search(query, platform: .mac)
         #else
-        List {
-            Section {
-                ForEach(pages) { page in
-                    NavigationLink {
-                        pageForm(page).navigationTitle(page.title)
-                    } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(page.title)
-                                Text(page.summary).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: page.icon)
-                        }
-                    }
-                }
-            } footer: {
-                Text("Settings belong to the profile “\(controller.settings.name)”.")
-            }
-        }
+        SettingsSearch.search(query, platform: .iPhone)
         #endif
     }
+
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    @ViewBuilder private var pageList: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            HStack(spacing: 2) {
+                ForEach(pages) { page in
+                    PageTab(page: page, isSelected: !isSearching && selectedPage == page) { show(page) }
+                }
+            }
+            .padding(.top, 10)
+            searchField
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            Divider()
+            if isSearching {
+                searchResults
+            } else {
+                SettingsPageContainer(highlight: highlight) { pageForm(selectedPage) }
+            }
+        }
+        .onAppear { searchFocused = true }
+        .onChange(of: query) { resultIndex = 0 }
+        .background(SettingsKeyHandler(handle: handleKey))
+        #else
+        List {
+            if isSearching {
+                Section {
+                    ForEach(results) { item in
+                        NavigationLink {
+                            SettingsPageContainer(highlight: item.id) { pageForm(page(for: item)) }
+                                .navigationTitle(page(for: item).title)
+                        } label: {
+                            SearchResultLabel(item: item, pageTitle: page(for: item).title)
+                        }
+                    }
+                } footer: {
+                    if results.isEmpty { Text("No settings match “\(query)”.") }
+                }
+            } else {
+                Section {
+                    ForEach(pages) { page in
+                        NavigationLink {
+                            pageForm(page).navigationTitle(page.title)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(page.title)
+                                    Text(page.summary).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: page.icon)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Settings belong to the profile “\(controller.settings.name)”.")
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Search settings")
+        #endif
+    }
+
+    private func page(for item: SettingsSearchItem) -> SettingsPage {
+        SettingsPage(rawValue: item.page) ?? .timer
+    }
+
+    #if os(macOS)
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search settings", text: $query)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 7))
+    }
+
+    private var searchResults: some View {
+        let results = results
+        return Group {
+            if results.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(spacing: 2) {
+                            ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
+                                Button { open(item) } label: {
+                                    SearchResultLabel(item: item, pageTitle: page(for: item).title)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(
+                                            index == resultIndex ? Color.accentColor.opacity(0.2) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 6)
+                                        )
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .id(index)
+                            }
+                        }
+                        .padding(10)
+                    }
+                    .onChange(of: resultIndex) { proxy.scrollTo(resultIndex) }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func show(_ page: SettingsPage) {
+        query = ""
+        selectedPage = page
+    }
+
+    private func cyclePage(by step: Int) {
+        guard let index = pages.firstIndex(of: selectedPage) else { return }
+        selectedPage = pages[(index + step + pages.count) % pages.count]
+    }
+
+    private func open(_ item: SettingsSearchItem) {
+        selectedPage = page(for: item)
+        query = ""
+        searchFocused = false
+        highlight = item.id
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if highlight == item.id { highlight = nil }
+        }
+    }
+
+    /// Settings-window keys. Returns `true` if the key was used.
+    private func handleKey(_ key: SettingsKeyHandler.Key) -> Bool {
+        switch key {
+        case .left, .right:
+            // While typing a search (or in another field), arrows move the caret.
+            guard !isSearching, searchFocused || !SettingsKeyHandler.isEditingText else { return false }
+            cyclePage(by: key == .left ? -1 : 1)
+            return true
+        case .up, .down:
+            guard isSearching, !results.isEmpty else { return false }
+            resultIndex = (resultIndex + (key == .up ? -1 : 1) + results.count) % results.count
+            return true
+        case .enter:
+            guard isSearching, results.indices.contains(resultIndex) else { return false }
+            open(results[resultIndex])
+            return true
+        case .escape:
+            if isSearching { query = ""; return true }
+            return false
+        case .character(let text, let editingOtherText):
+            // Type anywhere to search, unless another text field is being edited.
+            guard !searchFocused, !editingOtherText else { return false }
+            searchFocused = true
+            query += text
+            return true
+        }
+    }
+    #endif
 
     @ViewBuilder private func pageForm(_ page: SettingsPage) -> some View {
         Form {
@@ -140,16 +294,21 @@ struct SettingsView: View {
     private var lengthsSection: some View {
         Section {
             MinutesStepper("Focus", value: binding(\.durations.workMin), range: 1...240, step: 1)
+                .settingAnchor("durations.workMin")
             MinutesStepper("Short break", value: binding(\.durations.shortBreakMin), range: 1...120, step: 1)
+                .settingAnchor("durations.shortBreakMin")
             Toggle("Long breaks", isOn: binding(\.durations.longBreakEnabled))
+                .settingAnchor("durations.longBreakEnabled")
             if controller.settings.durations.longBreakEnabled {
                 MinutesStepper("Long break", value: binding(\.durations.longBreakMin), range: 1...240, step: 1)
+                    .settingAnchor("durations.longBreakMin")
             }
             Stepper(
                 "\(controller.settings.durations.longBreakEnabled ? "Long break" : "Cycle") every \(controller.settings.durations.longBreakEvery) focus blocks",
                 value: binding(\.durations.longBreakEvery),
                 in: 1...12
             )
+            .settingAnchor("durations.longBreakEvery")
         } header: {
             Text("Focus & break lengths")
         }
@@ -158,7 +317,9 @@ struct SettingsView: View {
     private var autoStartSection: some View {
         Section {
             Toggle("Start breaks automatically", isOn: binding(\.autoStart.breaks))
+                .settingAnchor("autoStart.breaks")
             Toggle("Start focus automatically", isOn: binding(\.autoStart.work))
+                .settingAnchor("autoStart.work")
         } header: {
             Text("Starting the next phase")
         } footer: {
@@ -171,16 +332,21 @@ struct SettingsView: View {
     private var phaseEndSection: some View {
         Section {
             Toggle("Change colour", isOn: binding(\.phaseEnd.color))
+                .settingAnchor("phaseEnd.color")
             if controller.settings.phaseEnd.color {
                 ColorPicker("Colour", selection: binding(\.phaseEnd.highlightColor).asColor(fallback: .green), supportsOpacity: false)
+                    .settingAnchor("phaseEnd.highlightColor")
             }
             Picker("Sound", selection: binding(\.phaseEnd.sound)) {
                 Text("None").tag(UpomoSettings.AlertSound.none)
                 Text("Soft").tag(UpomoSettings.AlertSound.soft)
                 Text("Standard").tag(UpomoSettings.AlertSound.standard)
             }
+            .settingAnchor("phaseEnd.sound")
             Toggle("Haptic", isOn: binding(\.phaseEnd.haptic))
+                .settingAnchor("phaseEnd.haptic")
             Toggle("Banner notification", isOn: binding(\.phaseEnd.banner))
+                .settingAnchor("phaseEnd.banner")
         } header: {
             Text("When time's up")
         } footer: {
@@ -199,6 +365,7 @@ struct SettingsView: View {
                 let after = (controller.settings.idleNudge.map(\.afterMin).max() ?? 0) + 5
                 controller.updateSettings { $0.idleNudge.append(.init(afterMin: after, type: .banner)) }
             }
+            .settingAnchor("idleNudge")
         } header: {
             Text("If you don't start the next phase")
         } footer: {
@@ -211,6 +378,7 @@ struct SettingsView: View {
     private var stoppingSection: some View {
         Section {
             Toggle("Confirm before stopping", isOn: binding(\.controls.confirmStop))
+                .settingAnchor("controls.confirmStop")
         } header: {
             Text("Stopping")
         } footer: {
@@ -222,9 +390,12 @@ struct SettingsView: View {
     private var menuBarSection: some View {
         Section("Menu bar") {
             Toggle("Show countdown", isOn: binding(\.display.showCountdown))
+                .settingAnchor("display.showCountdown")
             if controller.settings.display.showCountdown {
                 Toggle("Show seconds", isOn: binding(\.display.showSeconds))
+                    .settingAnchor("display.showSeconds")
                 Toggle("Show phase icon", isOn: binding(\.display.showPhaseIcon))
+                    .settingAnchor("display.showPhaseIcon")
             }
         }
     }
@@ -232,8 +403,10 @@ struct SettingsView: View {
     private var shortcutsSection: some View {
         Section {
             ShortcutRecorder(title: "Open timer menu (from any app)", value: binding(\.shortcuts.openMenu), systemWide: true)
+                .settingAnchor("shortcuts.openMenu")
             ForEach(Self.inMenuShortcuts, id: \.name) { item in
                 ShortcutRecorder(title: item.title, value: binding(item.keyPath), taken: inMenuShortcuts(except: item.name))
+                    .settingAnchor("shortcuts.\(item.name)")
             }
         } header: {
             Text("Keyboard shortcuts")
@@ -267,7 +440,9 @@ struct SettingsView: View {
                         Text(profile.settings.name).tag(profile.id)
                     }
                 }
+                .settingAnchor("profile.active")
                 ProfileNameField(controller: controller)
+                    .settingAnchor("profile.name")
             } header: {
                 Text("Active profile")
             } footer: {
@@ -280,6 +455,7 @@ struct SettingsView: View {
                     fresh.name = "Profile \(library.profiles.count + 1)"
                     controller.updateLibrary { $0.add(fresh, activate: true) }
                 }
+                .settingAnchor("profile.manage")
                 Button("Duplicate “\(controller.settings.name)”") {
                     var copy = controller.settings
                     copy.name += " copy"
@@ -297,7 +473,9 @@ struct SettingsView: View {
 
             Section {
                 Button("Import…") { isImporting = true }
+                    .settingAnchor("profile.import")
                 Button("Export “\(controller.settings.name)”…") { export(all: false) }
+                    .settingAnchor("profile.export")
                 Button("Export All Profiles…") { export(all: true) }
             } header: {
                 Text("Import & export")
@@ -316,17 +494,21 @@ struct SettingsView: View {
                 Text("Strict").tag(UpomoSettings.GatingMode.strict)
                 Text("Strict + hold to stop").tag(UpomoSettings.GatingMode.strictHoldToStop)
             }
+            .settingAnchor("gating.mode")
             MinutesStepper("“Open for” time", value: binding(\.gating.bypassMinutes), range: 1...60, step: 1)
+                .settingAnchor("gating.bypassMinutes")
             Stepper(
                 "Hold to stop: \(Int(controller.settings.gating.holdToStopSeconds)) s",
                 value: binding(\.gating.holdToStopSeconds),
                 in: 0...60
             )
+            .settingAnchor("gating.holdToStopSeconds")
             Picker("During breaks", selection: binding(\.gating.duringBreaks)) {
                 Text("Off").tag(UpomoSettings.BreakGating.off)
                 Text("Same apps").tag(UpomoSettings.BreakGating.sameList)
                 Text("Separate list").tag(UpomoSettings.BreakGating.separateList)
             }
+            .settingAnchor("gating.duringBreaks")
         } header: {
             Text("iPhone app blocking")
         } footer: {
@@ -396,6 +578,8 @@ private struct ShortcutRecorder: View {
 
     @State private var recording = false
     @State private var monitor: Any?
+    /// Lets the settings window's key handler stand aside while a shortcut is recorded.
+    @MainActor static var isRecording = false
 
     var body: some View {
         LabeledContent(title) {
@@ -409,6 +593,7 @@ private struct ShortcutRecorder: View {
 
     private func startRecording() {
         recording = true
+        Self.isRecording = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             MainActor.assumeIsolated { handle(event) }
             return nil
@@ -417,6 +602,7 @@ private struct ShortcutRecorder: View {
 
     private func stopRecording() {
         recording = false
+        Self.isRecording = false
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
     }
@@ -456,6 +642,165 @@ private extension KeyShortcut {
 }
 #endif
 
+// MARK: - Search support
+
+private struct SettingsHighlightKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    /// The setting a search jumped to, drawn highlighted.
+    var settingsHighlight: String? {
+        get { self[SettingsHighlightKey.self] }
+        set { self[SettingsHighlightKey.self] = newValue }
+    }
+}
+
+private struct SettingAnchor: ViewModifier {
+    let id: String
+    @Environment(\.settingsHighlight) private var highlight
+
+    func body(content: Content) -> some View {
+        content
+            .id(id)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.accentColor.opacity(highlight == id ? 0.22 : 0))
+                    .padding(-4)
+                    .animation(.easeOut(duration: 0.4), value: highlight)
+            )
+    }
+}
+
+extension View {
+    /// Marks a settings row so search results can scroll to and highlight it. `id` matches `SettingsSearch.catalog`.
+    func settingAnchor(_ id: String) -> some View {
+        modifier(SettingAnchor(id: id))
+    }
+}
+
+/// Scrolls a settings page to the highlighted setting.
+private struct SettingsPageContainer<Content: View>: View {
+    let highlight: String?
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            content
+                .environment(\.settingsHighlight, highlight)
+                .onAppear { scroll(proxy) }
+                .onChange(of: highlight) { scroll(proxy) }
+        }
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy) {
+        guard let highlight else { return }
+        DispatchQueue.main.async {
+            withAnimation { proxy.scrollTo(highlight, anchor: .center) }
+        }
+    }
+}
+
+private struct SearchResultLabel: View {
+    let item: SettingsSearchItem
+    let pageTitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.title)
+            Text("\(pageTitle) › \(item.section)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+#if os(macOS)
+/// A page button in the Mac settings window's tab bar.
+private struct PageTab: View {
+    let page: SettingsPage
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: page.icon).font(.system(size: 17))
+                Text(page.title).font(.caption)
+            }
+            .frame(width: 80, height: 46)
+            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+            .background(isSelected ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(page.summary)
+    }
+}
+
+/// Routes the settings window's arrow, return, escape and typing keys to `handle`.
+/// Only active for the settings window, and never while a shortcut is being recorded.
+private struct SettingsKeyHandler: View {
+    enum Key: Equatable {
+        case left, right, up, down, enter, escape
+        case character(String, editingOtherText: Bool)
+    }
+
+    let handle: (Key) -> Bool
+    @State private var monitor: Any?
+
+    /// Whether a text field (other than search, which SwiftUI tracks) has keyboard focus.
+    @MainActor static var isEditingText: Bool {
+        NSApp.keyWindow?.firstResponder is NSTextView
+    }
+
+    var body: some View {
+        Color.clear
+            .onAppear {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    let press = Press(
+                        window: event.window?.identifier?.rawValue,
+                        keyCode: event.keyCode,
+                        hasCommandLikeModifier: !event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+                        characters: event.characters
+                    )
+                    let used = MainActor.assumeIsolated { route(press) }
+                    return used ? nil : event
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
+    }
+
+    /// The parts of a key event the handler needs (plain values, safe to hand to the main actor).
+    private struct Press: Sendable {
+        let window: String?
+        let keyCode: UInt16
+        let hasCommandLikeModifier: Bool
+        let characters: String?
+    }
+
+    @MainActor private func route(_ event: Press) -> Bool {
+        guard event.window == "settings", !ShortcutRecorder.isRecording, !event.hasCommandLikeModifier else { return false }
+        switch event.keyCode {
+        case 123: return handle(.left)
+        case 124: return handle(.right)
+        case 126: return handle(.up)
+        case 125: return handle(.down)
+        case 36, 76: return handle(.enter)
+        case 53: return handle(.escape)
+        case 48, 49, 51, 117: return false // tab, space, delete, forward delete keep their usual jobs
+        default:
+            guard let text = event.characters, !text.isEmpty,
+                  text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return false }
+            return handle(.character(text, editingOtherText: Self.isEditingText))
+        }
+    }
+}
+#endif
+
 /// The file import/export panels, attached to the Profiles page where their buttons live.
 private struct ProfileFilePanels: ViewModifier {
     let page: SettingsPage
@@ -492,6 +837,7 @@ private struct SyncSettingsSection: View {
     var body: some View {
         Section {
             Toggle("Sync with nearby devices", isOn: $sync.isEnabled)
+                .settingAnchor("sync.enabled")
             if sync.isEnabled {
                 HStack {
                     TextField("Pairing code", text: $draft)
@@ -515,6 +861,7 @@ private struct SyncSettingsSection: View {
                         commit()
                     }
                 }
+                .settingAnchor("sync.pairingCode")
                 .onChange(of: sync.pairingCode, initial: true) {
                     if PairingCode.normalize(draft) != sync.pairingCode { draft = sync.pairingCode }
                 }

@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        showWindow("settings", title: "upomo Settings", size: NSSize(width: 560, height: 560)) {
+        showWindow("settings", title: "upomo Settings", size: NSSize(width: 560, height: 620)) {
             SettingsView(controller: controller, sync: sync)
         }
     }
@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let window = windows[id] ?? {
             let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
             window.title = title
+            window.identifier = NSUserInterfaceItemIdentifier(id)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(size)
             window.isReleasedWhenClosed = false
