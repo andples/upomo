@@ -293,20 +293,21 @@ struct SettingsView: View {
 
     private var lengthsSection: some View {
         Section {
-            MinutesStepper("Focus", value: binding(\.durations.workMin), range: 1...240, step: 1)
+            NumberStepper("Focus", value: binding(\.durations.workMin), range: 1...240, unit: "min")
                 .settingAnchor("durations.workMin")
-            MinutesStepper("Short break", value: binding(\.durations.shortBreakMin), range: 1...120, step: 1)
+            NumberStepper("Short break", value: binding(\.durations.shortBreakMin), range: 1...120, unit: "min")
                 .settingAnchor("durations.shortBreakMin")
             Toggle("Long breaks", isOn: binding(\.durations.longBreakEnabled))
                 .settingAnchor("durations.longBreakEnabled")
             if controller.settings.durations.longBreakEnabled {
-                MinutesStepper("Long break", value: binding(\.durations.longBreakMin), range: 1...240, step: 1)
+                NumberStepper("Long break", value: binding(\.durations.longBreakMin), range: 1...240, unit: "min")
                     .settingAnchor("durations.longBreakMin")
             }
-            Stepper(
-                "\(controller.settings.durations.longBreakEnabled ? "Long break" : "Cycle") every \(controller.settings.durations.longBreakEvery) focus blocks",
+            NumberStepper(
+                controller.settings.durations.longBreakEnabled ? "Long break every" : "Cycle length",
                 value: binding(\.durations.longBreakEvery),
-                in: 1...12
+                range: 1...12,
+                unit: controller.settings.durations.longBreakEvery == 1 ? "focus block" : "focus blocks"
             )
             .settingAnchor("durations.longBreakEvery")
         } header: {
@@ -495,13 +496,9 @@ struct SettingsView: View {
                 Text("Strict + hold to stop").tag(UpomoSettings.GatingMode.strictHoldToStop)
             }
             .settingAnchor("gating.mode")
-            MinutesStepper("“Open for” time", value: binding(\.gating.bypassMinutes), range: 1...60, step: 1)
+            NumberStepper("“Open for” time", value: binding(\.gating.bypassMinutes), range: 1...60, unit: "min")
                 .settingAnchor("gating.bypassMinutes")
-            Stepper(
-                "Hold to stop: \(Int(controller.settings.gating.holdToStopSeconds)) s",
-                value: binding(\.gating.holdToStopSeconds),
-                in: 0...60
-            )
+            NumberStepper("Hold to stop for", value: binding(\.gating.holdToStopSeconds), range: 0...60, unit: "s")
             .settingAnchor("gating.holdToStopSeconds")
             Picker("During breaks", selection: binding(\.gating.duringBreaks)) {
                 Text("Off").tag(UpomoSettings.BreakGating.off)
@@ -932,7 +929,7 @@ private struct IdleNudgeStepEditor: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remove step")
             }
-            MinutesStepper("After", value: $step.afterMin, range: 0...240, step: 0.5)
+            NumberStepper("After", value: $step.afterMin, range: 0...240, step: 0.5, unit: "min")
             if step.type == .color {
                 ColorPicker("Colour", selection: $step.color.asColor(), supportsOpacity: false)
             } else {
@@ -940,37 +937,10 @@ private struct IdleNudgeStepEditor: View {
             }
             Toggle("Repeat", isOn: $step.repeats)
             if step.repeats {
-                MinutesStepper("Every", value: $step.repeatEveryMin, range: 0.5...60, step: 0.5)
+                NumberStepper("Every", value: $step.repeatEveryMin, range: 0.5...60, step: 0.5, unit: "min")
             }
         }
         .opacity(step.enabled ? 1 : 0.6)
-    }
-}
-
-/// A stepper labelled with a duration in minutes (seconds below one minute).
-struct MinutesStepper: View {
-    let title: String
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-
-    init(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double) {
-        self.title = title
-        self._value = value
-        self.range = range
-        self.step = step
-    }
-
-    var body: some View {
-        Stepper(value: $value, in: range, step: step) {
-            LabeledContent(title, value: Self.format(value))
-        }
-    }
-
-    static func format(_ minutes: Double) -> String {
-        if minutes < 1 { return "\(Int((minutes * 60).rounded())) s" }
-        if minutes == minutes.rounded() { return "\(Int(minutes)) min" }
-        return String(format: "%.1f min", minutes)
     }
 }
 
