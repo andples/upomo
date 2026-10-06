@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        showWindow("settings", title: "upomo Settings", size: NSSize(width: 520, height: 680)) {
+        showWindow("settings", title: "upomo Settings", size: NSSize(width: 560, height: 560)) {
             SettingsView(controller: controller, sync: sync)
         }
     }

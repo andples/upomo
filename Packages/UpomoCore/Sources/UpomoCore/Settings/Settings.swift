@@ -213,12 +213,20 @@ public struct Settings: Codable, Equatable, Sendable {
         public var skip: String
         /// Not available while "hold to stop" friction is on.
         public var stop: String
+        public var openSettings: String
 
-        public init(openMenu: String = "cmd+shift+p", startPause: String = "p", skip: String = "s", stop: String = "x") {
+        public init(
+            openMenu: String = "cmd+shift+p",
+            startPause: String = "p",
+            skip: String = "s",
+            stop: String = "x",
+            openSettings: String = "cmd+,"
+        ) {
             self.openMenu = openMenu
             self.startPause = startPause
             self.skip = skip
             self.stop = stop
+            self.openSettings = openSettings
         }
 
         public init(from decoder: Decoder) throws {
@@ -228,11 +236,12 @@ public struct Settings: Codable, Equatable, Sendable {
             startPause = try c.decode(.startPause, default: d.startPause)
             skip = try c.decode(.skip, default: d.skip)
             stop = try c.decode(.stop, default: d.stop)
+            openSettings = try c.decode(.openSettings, default: d.openSettings)
         }
 
-        /// The in-menu shortcuts, by name, for validation and display.
+        /// The in-menu shortcuts, by name, for validation and display. They must all differ.
         public var inMenu: [(name: String, value: String)] {
-            [("startPause", startPause), ("skip", skip), ("stop", stop)]
+            [("startPause", startPause), ("skip", skip), ("stop", stop), ("openSettings", openSettings)]
         }
     }
 

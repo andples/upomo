@@ -2,8 +2,48 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UpomoCore
 
-/// Every setting of the active profile, plus profile management and JSON import/export.
-/// Edits apply immediately and are saved.
+/// Settings pages, named for what the user is trying to do.
+enum SettingsPage: String, CaseIterable, Identifiable {
+    case timer, alerts, controls, profiles, sync, blocking
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .timer: "Timer"
+        case .alerts: "Alerts"
+        case .controls: "Controls"
+        case .profiles: "Profiles"
+        case .sync: "Sync"
+        case .blocking: "App Blocking"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .timer: "timer"
+        case .alerts: "bell.badge"
+        case .controls: "keyboard"
+        case .profiles: "person.crop.rectangle.stack"
+        case .sync: "arrow.triangle.2.circlepath"
+        case .blocking: "lock.iphone"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .timer: "Focus and break lengths, auto-start"
+        case .alerts: "What happens when time's up"
+        case .controls: "Stopping, menu bar, keyboard shortcuts"
+        case .profiles: "Switch, import and export settings"
+        case .sync: "Keep your Mac and iPhone in step"
+        case .blocking: "Block distracting apps during focus"
+        }
+    }
+}
+
+/// Every setting of the active profile, plus profile management and JSON import/export,
+/// split into pages: tabs on Mac, a list of pages on iPhone. Edits apply immediately and are saved.
 struct SettingsView: View {
     let controller: TimerController
     var sync: SyncService?
@@ -12,93 +52,93 @@ struct SettingsView: View {
     @State private var exportDocument: JSONDocument?
     @State private var exportFilename = ""
     @State private var confirmDelete = false
+    #if os(macOS)
+    @State private var selectedPage: SettingsPage = .timer
+    #endif
 
     private var library: ProfileLibrary { controller.app.library }
 
+    private var pages: [SettingsPage] {
+        SettingsPage.allCases.filter { $0 != .sync || sync != nil }
+    }
+
     var body: some View {
+        pageList
+            .alert(
+                "Settings",
+                isPresented: Binding(get: { controller.lastError != nil }, set: { if !$0 { controller.lastError = nil } }),
+                actions: { Button("OK") {} },
+                message: { Text(controller.lastError ?? "") }
+            )
+    }
+
+    @ViewBuilder private var pageList: some View {
+        #if os(macOS)
+        TabView(selection: $selectedPage) {
+            ForEach(pages) { page in
+                pageForm(page)
+                    .tabItem { Label(page.title, systemImage: page.icon) }
+                    .tag(page)
+            }
+        }
+        #else
+        List {
+            Section {
+                ForEach(pages) { page in
+                    NavigationLink {
+                        pageForm(page).navigationTitle(page.title)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(page.title)
+                                Text(page.summary).font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            Image(systemName: page.icon)
+                        }
+                    }
+                }
+            } footer: {
+                Text("Settings belong to the profile “\(controller.settings.name)”.")
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder private func pageForm(_ page: SettingsPage) -> some View {
         Form {
-            profileSection
-            timerSection
-            phaseEndSection
-            idleNudgeSection
-            displaySection
-            #if os(macOS)
-            shortcutsSection
-            #endif
-            gatingSection
-            if let sync {
-                SyncSettingsSection(sync: sync)
+            switch page {
+            case .timer:
+                lengthsSection
+                autoStartSection
+            case .alerts:
+                phaseEndSection
+                idleNudgeSection
+            case .controls:
+                stoppingSection
+                #if os(macOS)
+                menuBarSection
+                shortcutsSection
+                #endif
+            case .profiles:
+                profileSection
+            case .sync:
+                if let sync { SyncSettingsSection(sync: sync) }
+            case .blocking:
+                gatingSection
             }
         }
         .formStyle(.grouped)
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json]) { result in
-            importFile(result)
-        }
-        .fileExporter(
-            isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
-            document: exportDocument,
-            contentType: .json,
-            defaultFilename: exportFilename
-        ) { result in
-            if case .failure(let error) = result { controller.lastError = "Export failed: \(error.localizedDescription)" }
-        }
-        .alert(
-            "Settings",
-            isPresented: Binding(get: { controller.lastError != nil }, set: { if !$0 { controller.lastError = nil } }),
-            actions: { Button("OK") {} },
-            message: { Text(controller.lastError ?? "") }
-        )
+        .modifier(ProfileFilePanels(page: page, isImporting: $isImporting, exportDocument: $exportDocument,
+                                    exportFilename: exportFilename, onImport: importFile, onExportError: { error in
+            controller.lastError = "Export failed: \(error.localizedDescription)"
+        }))
     }
 
-    // MARK: Sections
+    // MARK: Timer
 
-    private var profileSection: some View {
+    private var lengthsSection: some View {
         Section {
-            Picker("Active profile", selection: Binding(
-                get: { library.activeID },
-                set: { id in controller.updateLibrary { $0.activate(id) } }
-            )) {
-                ForEach(library.profiles) { profile in
-                    Text(profile.settings.name).tag(profile.id)
-                }
-            }
-            ProfileNameField(controller: controller)
-            HStack {
-                Button("New") {
-                    var fresh = UpomoSettings.default
-                    fresh.name = "Profile \(library.profiles.count + 1)"
-                    controller.updateLibrary { $0.add(fresh, activate: true) }
-                }
-                Button("Duplicate") {
-                    var copy = controller.settings
-                    copy.name += " copy"
-                    controller.updateLibrary { $0.add(copy, activate: true) }
-                }
-                Spacer()
-                Button("Delete…", role: .destructive) { confirmDelete = true }
-                    .disabled(library.profiles.count < 2)
-            }
-            .confirmationDialog("Delete “\(controller.settings.name)”?", isPresented: $confirmDelete) {
-                Button("Delete Profile", role: .destructive) {
-                    let id = library.activeID
-                    controller.updateLibrary { $0.remove(id) }
-                }
-            }
-            HStack {
-                Button("Import…") { isImporting = true }
-                Spacer()
-                Button("Export Profile…") { export(all: false) }
-                Button("Export All…") { export(all: true) }
-            }
-        } header: {
-            Text("Profile")
-        } footer: {
-            Text("Files are versioned JSON (.upomo.json). Importing adds the profiles in the file.")
-        }
-    }
-
-    private var timerSection: some View {
-        Section("Timer") {
             MinutesStepper("Focus", value: binding(\.durations.workMin), range: 1...240, step: 1)
             MinutesStepper("Short break", value: binding(\.durations.shortBreakMin), range: 1...120, step: 1)
             Toggle("Long breaks", isOn: binding(\.durations.longBreakEnabled))
@@ -110,14 +150,26 @@ struct SettingsView: View {
                 value: binding(\.durations.longBreakEvery),
                 in: 1...12
             )
-            Toggle("Confirm before stopping", isOn: binding(\.controls.confirmStop))
-            Toggle("Start breaks automatically", isOn: binding(\.autoStart.breaks))
-            Toggle("Start focus automatically", isOn: binding(\.autoStart.work))
+        } header: {
+            Text("Focus & break lengths")
         }
     }
 
+    private var autoStartSection: some View {
+        Section {
+            Toggle("Start breaks automatically", isOn: binding(\.autoStart.breaks))
+            Toggle("Start focus automatically", isOn: binding(\.autoStart.work))
+        } header: {
+            Text("Starting the next phase")
+        } footer: {
+            Text("When off, the timer waits for you to press Start.")
+        }
+    }
+
+    // MARK: Alerts
+
     private var phaseEndSection: some View {
-        Section("When a phase ends") {
+        Section {
             Toggle("Change colour", isOn: binding(\.phaseEnd.color))
             if controller.settings.phaseEnd.color {
                 ColorPicker("Colour", selection: binding(\.phaseEnd.highlightColor).asColor(fallback: .green), supportsOpacity: false)
@@ -129,6 +181,10 @@ struct SettingsView: View {
             }
             Toggle("Haptic", isOn: binding(\.phaseEnd.haptic))
             Toggle("Banner notification", isOn: binding(\.phaseEnd.banner))
+        } header: {
+            Text("When time's up")
+        } footer: {
+            Text("Sound and haptic play while upomo is open. Turn on the banner to be alerted when it isn't.")
         }
     }
 
@@ -139,18 +195,31 @@ struct SettingsView: View {
                     controller.updateSettings { $0.idleNudge.remove(at: index) }
                 }
             }
-            Button("Add Step") {
+            Button("Add Reminder") {
                 let after = (controller.settings.idleNudge.map(\.afterMin).max() ?? 0) + 5
                 controller.updateSettings { $0.idleNudge.append(.init(afterMin: after, type: .banner)) }
             }
         } header: {
-            Text("If the next phase isn't started")
+            Text("If you don't start the next phase")
         } footer: {
-            Text("Each step runs once, a set time after a phase ends. Repeating steps keep alerting until you start.")
+            Text("Reminders run once, a set time after a phase ends. Repeating reminders keep going until you start.")
         }
     }
 
-    private var displaySection: some View {
+    // MARK: Controls
+
+    private var stoppingSection: some View {
+        Section {
+            Toggle("Confirm before stopping", isOn: binding(\.controls.confirmStop))
+        } header: {
+            Text("Stopping")
+        } footer: {
+            Text("Stop ends the current block and resets the set. With confirmation on, it asks before resetting.")
+        }
+    }
+
+    #if os(macOS)
+    private var menuBarSection: some View {
         Section("Menu bar") {
             Toggle("Show countdown", isOn: binding(\.display.showCountdown))
             if controller.settings.display.showCountdown {
@@ -160,24 +229,85 @@ struct SettingsView: View {
         }
     }
 
-    #if os(macOS)
     private var shortcutsSection: some View {
-        let shortcuts = controller.settings.shortcuts
-        return Section {
+        Section {
             ShortcutRecorder(title: "Open timer menu (from any app)", value: binding(\.shortcuts.openMenu), systemWide: true)
-            ShortcutRecorder(
-                title: "Start / pause", value: binding(\.shortcuts.startPause),
-                taken: [shortcuts.skip, shortcuts.stop]
-            )
-            ShortcutRecorder(title: "Skip", value: binding(\.shortcuts.skip), taken: [shortcuts.startPause, shortcuts.stop])
-            ShortcutRecorder(title: "Stop", value: binding(\.shortcuts.stop), taken: [shortcuts.startPause, shortcuts.skip])
+            ForEach(Self.inMenuShortcuts, id: \.name) { item in
+                ShortcutRecorder(title: item.title, value: binding(item.keyPath), taken: inMenuShortcuts(except: item.name))
+            }
         } header: {
             Text("Keyboard shortcuts")
         } footer: {
-            Text("Click a shortcut, then press the keys. ⌫ removes it, ⎋ cancels. Start, skip and stop work only while the timer menu is open; stop has no key while “hold to stop” is on.")
+            Text("Click a shortcut, then press the keys. ⌫ removes it, ⎋ cancels. All but the first work only while the timer menu is open; Stop has no key while “hold to stop” is on.")
         }
     }
+
+    private static let inMenuShortcuts: [(name: String, title: String, keyPath: WritableKeyPath<UpomoSettings, String>)] = [
+        ("startPause", "Start / pause", \.shortcuts.startPause),
+        ("skip", "Skip", \.shortcuts.skip),
+        ("stop", "Stop", \.shortcuts.stop),
+        ("openSettings", "Open settings", \.shortcuts.openSettings),
+    ]
+
+    private func inMenuShortcuts(except name: String) -> [String] {
+        controller.settings.shortcuts.inMenu.filter { $0.name != name }.map(\.value)
+    }
     #endif
+
+    // MARK: Profiles
+
+    private var profileSection: some View {
+        Group {
+            Section {
+                Picker("Active profile", selection: Binding(
+                    get: { library.activeID },
+                    set: { id in controller.updateLibrary { $0.activate(id) } }
+                )) {
+                    ForEach(library.profiles) { profile in
+                        Text(profile.settings.name).tag(profile.id)
+                    }
+                }
+                ProfileNameField(controller: controller)
+            } header: {
+                Text("Active profile")
+            } footer: {
+                Text("A profile is a full set of settings. Switch between them, e.g. for deep work or testing.")
+            }
+
+            Section("Manage") {
+                Button("New Profile") {
+                    var fresh = UpomoSettings.default
+                    fresh.name = "Profile \(library.profiles.count + 1)"
+                    controller.updateLibrary { $0.add(fresh, activate: true) }
+                }
+                Button("Duplicate “\(controller.settings.name)”") {
+                    var copy = controller.settings
+                    copy.name += " copy"
+                    controller.updateLibrary { $0.add(copy, activate: true) }
+                }
+                Button("Delete “\(controller.settings.name)”…", role: .destructive) { confirmDelete = true }
+                    .disabled(library.profiles.count < 2)
+                    .confirmationDialog("Delete “\(controller.settings.name)”?", isPresented: $confirmDelete) {
+                        Button("Delete Profile", role: .destructive) {
+                            let id = library.activeID
+                            controller.updateLibrary { $0.remove(id) }
+                        }
+                    }
+            }
+
+            Section {
+                Button("Import…") { isImporting = true }
+                Button("Export “\(controller.settings.name)”…") { export(all: false) }
+                Button("Export All Profiles…") { export(all: true) }
+            } header: {
+                Text("Import & export")
+            } footer: {
+                Text("Files are versioned JSON (.upomo.json) you can share or keep as backups. Importing adds the profiles in the file.")
+            }
+        }
+    }
+
+    // MARK: App blocking
 
     private var gatingSection: some View {
         Section {
@@ -198,9 +328,9 @@ struct SettingsView: View {
                 Text("Separate list").tag(UpomoSettings.BreakGating.separateList)
             }
         } header: {
-            Text("Phone gating")
+            Text("iPhone app blocking")
         } footer: {
-            Text("App blocking on iPhone arrives in a later version. “Strict + hold to stop” already applies to the Stop button.")
+            Text("Blocking apps on iPhone arrives in a later version. “Strict + hold to stop” already makes Stop a hold-to-confirm button.")
         }
     }
 
@@ -326,6 +456,33 @@ private extension KeyShortcut {
 }
 #endif
 
+/// The file import/export panels, attached to the Profiles page where their buttons live.
+private struct ProfileFilePanels: ViewModifier {
+    let page: SettingsPage
+    @Binding var isImporting: Bool
+    @Binding var exportDocument: JSONDocument?
+    let exportFilename: String
+    let onImport: (Result<URL, Error>) -> Void
+    let onExportError: (Error) -> Void
+
+    func body(content: Content) -> some View {
+        if page == .profiles {
+            content
+                .fileImporter(isPresented: $isImporting, allowedContentTypes: [.json], onCompletion: onImport)
+                .fileExporter(
+                    isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
+                    document: exportDocument,
+                    contentType: .json,
+                    defaultFilename: exportFilename
+                ) { result in
+                    if case .failure(let error) = result { onExportError(error) }
+                }
+        } else {
+            content
+        }
+    }
+}
+
 /// Device-local sync options (not exported with profiles).
 private struct SyncSettingsSection: View {
     @Bindable var sync: SyncService
@@ -364,9 +521,9 @@ private struct SyncSettingsSection: View {
                 LabeledContent("Status", value: status)
             }
         } header: {
-            Text("Sync (this device)")
+            Text("Sync with your other devices")
         } footer: {
-            Text("Enter the same code on your Mac and iPhone. They sync over Wi-Fi or Bluetooth, no internet needed. The code stays on this device and isn't exported.")
+            Text("Enter the same code on your Mac and iPhone. They sync over Wi-Fi or Bluetooth, no internet needed. These options stay on this device and aren't part of profiles.")
         }
     }
 

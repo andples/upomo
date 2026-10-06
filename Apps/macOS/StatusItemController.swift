@@ -146,7 +146,7 @@ private struct PopoverView: View {
                 Spacer()
                 Button("Stats…", action: openStats)
                 Button("Settings…", action: openSettings)
-                    .keyboardShortcut(",")
+                    .settingsShortcut(controller.settings.shortcuts.openSettings, help: "Open settings")
                 Button("Quit", action: quit)
                     .keyboardShortcut("q")
             }
