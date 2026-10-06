@@ -1,5 +1,5 @@
 import Foundation
-import MultipeerConnectivity
+@preconcurrency import MultipeerConnectivity // MCPeerID is immutable and safe to pass between queues
 import OSLog
 import UpomoCore
 
@@ -27,6 +27,10 @@ final class MultipeerTransport: NSObject, @unchecked Sendable {
     private let session: MCSession
     private let advertiser: MCNearbyServiceAdvertiser
     private let browser: MCNearbyServiceBrowser
+    /// Peers we can currently see and invite (we invite only those with a larger device ID).
+    private var invitable: [MCPeerID: String] = [:]
+    private let lock = NSLock()
+    private var stopped = false
 
     init(deviceID: String, displayName: String, code: String, callbacks: Callbacks) {
         self.deviceID = deviceID
@@ -49,6 +53,7 @@ final class MultipeerTransport: NSObject, @unchecked Sendable {
     }
 
     func stop() {
+        lock.withLock { stopped = true; invitable = [:] }
         advertiser.stopAdvertisingPeer()
         browser.stopBrowsingForPeers()
         session.disconnect()
@@ -75,14 +80,23 @@ final class MultipeerTransport: NSObject, @unchecked Sendable {
 extension MultipeerTransport: MCNearbyServiceBrowserDelegate {
     func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         // Only one side invites (the smaller device ID), so two devices don't cross-invite.
-        guard let theirID = info?["id"], deviceID < theirID, !session.connectedPeers.contains(peerID) else { return }
+        guard let theirID = info?["id"], deviceID < theirID else { return }
+        lock.withLock { invitable[peerID] = theirID }
+        invite(peerID)
+    }
+
+    func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {
+        lock.withLock { _ = invitable.removeValue(forKey: peerID) }
+    }
+
+    private func invite(_ peerID: MCPeerID) {
+        guard let theirID = lock.withLock({ stopped ? nil : invitable[peerID] }),
+              !session.connectedPeers.contains(peerID) else { return }
         let invitation = PairingInvitation(code: code, inviter: deviceID, invitee: theirID)
         guard let context = try? JSONEncoder().encode(invitation) else { return }
         log.info("inviting \(peerID.displayName, privacy: .public)")
         browser.invitePeer(peerID, to: session, withContext: context, timeout: 15)
     }
-
-    func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {}
 
     func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
         log.error("browsing failed: \(error.localizedDescription)")
@@ -110,6 +124,12 @@ extension MultipeerTransport: MCNearbyServiceAdvertiserDelegate {
 extension MultipeerTransport: MCSessionDelegate {
     func session(_ session: MCSession, peer peerID: MCPeerID, didChange state: MCSessionState) {
         reportPeers()
+        if state == .notConnected {
+            // A failed or dropped connection doesn't produce another "found peer", so retry
+            // ourselves while the peer is still visible (e.g. after the Mac wakes from sleep).
+            log.info("\(peerID.displayName, privacy: .public) disconnected; retrying in 3 s")
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [weak self] in self?.invite(peerID) }
+        }
         if state == .connected {
             let name = peerID.displayName
             let callback = callbacks.peerConnected

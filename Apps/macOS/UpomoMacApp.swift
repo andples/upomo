@@ -53,11 +53,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
         sync.start()
 
-        // Catch up immediately after the Mac wakes rather than on the next tick.
+        // Catch up immediately after the Mac wakes rather than on the next tick, and reconnect sync.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.controller.tick() }
+            MainActor.assumeIsolated {
+                self?.controller.tick()
+                // Network connections don't survive sleep; reconnect sync straight away.
+                self?.sync.reconnect()
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.sync.connectedPeers.isEmpty else { return }
+                self.sync.reconnect()
+            }
         }
     }
 

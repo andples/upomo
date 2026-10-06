@@ -37,6 +37,12 @@ final class SyncService {
     @ObservationIgnored private let controller: TimerController
     @ObservationIgnored private var transport: MultipeerTransport?
     @ObservationIgnored private var isRunning = false
+    /// Rebuilds the connection while nothing is connected, backing off 15 s → 2 min.
+    @ObservationIgnored private var watchdog: Timer?
+    @ObservationIgnored private var lastRestart = Date.distantPast
+    @ObservationIgnored private var retryDelay = SyncService.minRetryDelay
+    private static let minRetryDelay: TimeInterval = 15
+    private static let maxRetryDelay: TimeInterval = 120
 
     private enum Keys {
         static let enabled = "sync.enabled"
@@ -57,11 +63,39 @@ final class SyncService {
     func start() {
         isRunning = true
         restart()
+        if watchdog == nil {
+            let timer = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkConnection() }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            watchdog = timer
+        }
+    }
+
+    /// Drops and rebuilds the connection now, e.g. after the Mac wakes or unlocks.
+    func reconnect() {
+        guard isRunning else { return }
+        log.info("reconnecting")
+        restart()
+    }
+
+    private func checkConnection() {
+        guard isRunning, isEnabled, PairingCode.isUsable(pairingCode) else { return }
+        if !connectedPeers.isEmpty {
+            retryDelay = Self.minRetryDelay
+            return
+        }
+        guard Date().timeIntervalSince(lastRestart) >= retryDelay else { return }
+        log.info("no peers for \(Int(self.retryDelay)) s; rebuilding the connection")
+        retryDelay = min(retryDelay * 2, Self.maxRetryDelay)
+        restart()
     }
 
     /// Stops networking (call when the app goes to the background).
     func stop() {
         isRunning = false
+        watchdog?.invalidate()
+        watchdog = nil
         restart()
     }
 
@@ -75,6 +109,7 @@ final class SyncService {
     // MARK: Internals
 
     private func restart() {
+        lastRestart = Date()
         transport?.stop()
         transport = nil
         connectedPeers = []
