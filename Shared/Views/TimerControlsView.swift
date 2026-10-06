@@ -33,6 +33,7 @@ struct TimerControlsView: View {
                     HStack(spacing: 8) {
                         primaryButton
                         Button { controller.perform(.skip) } label: { ButtonLabel("Skip") }
+                            .tabFocusable()
                             .settingsShortcut(shortcuts.skip, help: "Skip to the next phase")
                         stopButton
                     }
@@ -52,13 +53,16 @@ struct TimerControlsView: View {
         switch controller.status {
         case .running, .overdue:
             Button { controller.perform(.pause) } label: { ButtonLabel("Pause") }
+                .tabFocusable()
                 .settingsShortcut(shortcuts.startPause, help: "Pause")
         case .paused:
             Button { controller.perform(.resume) } label: { ButtonLabel("Resume") }
+                .tabFocusable()
                 .settingsShortcut(shortcuts.startPause, help: "Resume")
                 .buttonStyle(.borderedProminent)
         case .notStarted:
             Button { controller.perform(.start) } label: { ButtonLabel("Start") }
+                .tabFocusable()
                 .settingsShortcut(shortcuts.startPause, help: "Start")
                 .buttonStyle(.borderedProminent)
         }
@@ -77,6 +81,7 @@ struct TimerControlsView: View {
             } label: {
                 ButtonLabel("Stop")
             }
+                .tabFocusable()
                 .settingsShortcut(settings.gating.requiresHoldToStop ? "" : shortcuts.stop, help: "Stop and reset")
                 .disabled(isReset)
         }
@@ -94,6 +99,7 @@ extension TimerControlsView {
             } label: {
                 ButtonLabel("Stop")
             }
+            .tabFocusable()
             .buttonStyle(.borderedProminent)
             .tint(.red)
             .settingsShortcut(shortcuts.stop, help: "Stop and reset")
@@ -106,6 +112,7 @@ extension TimerControlsView {
                 .frame(maxWidth: .infinity)
 
             Button { confirmingStop = false } label: { ButtonLabel("Cancel") }
+                .tabFocusable()
                 .keyboardShortcut(.cancelAction)
         }
         .task {
@@ -154,6 +161,7 @@ struct HoldToConfirmButton: View {
     var body: some View {
         if seconds <= 0 {
             Button(title, action: action)
+                .tabFocusable()
         } else {
             Text(title)
                 .padding(.horizontal, 12)

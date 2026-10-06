@@ -166,6 +166,7 @@ struct SettingsView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
+                .tabFocusable()
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
             }
@@ -196,6 +197,7 @@ struct SettingsView: View {
                                         )
                                         .contentShape(Rectangle())
                                 }
+                                .tabFocusable()
                                 .buttonStyle(.plain)
                                 .id(index)
                             }
@@ -298,6 +300,7 @@ struct SettingsView: View {
             NumberStepper("Short break", value: binding(\.durations.shortBreakMin), range: 1...120, unit: "min")
                 .settingAnchor("durations.shortBreakMin")
             Toggle("Long breaks", isOn: binding(\.durations.longBreakEnabled))
+                .tabFocusable()
                 .settingAnchor("durations.longBreakEnabled")
             if controller.settings.durations.longBreakEnabled {
                 NumberStepper("Long break", value: binding(\.durations.longBreakMin), range: 1...240, unit: "min")
@@ -318,8 +321,10 @@ struct SettingsView: View {
     private var autoStartSection: some View {
         Section {
             Toggle("Start breaks automatically", isOn: binding(\.autoStart.breaks))
+                .tabFocusable()
                 .settingAnchor("autoStart.breaks")
             Toggle("Start focus automatically", isOn: binding(\.autoStart.work))
+                .tabFocusable()
                 .settingAnchor("autoStart.work")
         } header: {
             Text("Starting the next phase")
@@ -333,9 +338,11 @@ struct SettingsView: View {
     private var phaseEndSection: some View {
         Section {
             Toggle("Change colour", isOn: binding(\.phaseEnd.color))
+                .tabFocusable()
                 .settingAnchor("phaseEnd.color")
             if controller.settings.phaseEnd.color {
                 ColorPicker("Colour", selection: binding(\.phaseEnd.highlightColor).asColor(fallback: .green), supportsOpacity: false)
+                    .tabFocusable()
                     .settingAnchor("phaseEnd.highlightColor")
             }
             Picker("Sound", selection: binding(\.phaseEnd.sound)) {
@@ -343,10 +350,13 @@ struct SettingsView: View {
                 Text("Soft").tag(UpomoSettings.AlertSound.soft)
                 Text("Standard").tag(UpomoSettings.AlertSound.standard)
             }
+            .tabFocusable()
             .settingAnchor("phaseEnd.sound")
             Toggle("Haptic", isOn: binding(\.phaseEnd.haptic))
+                .tabFocusable()
                 .settingAnchor("phaseEnd.haptic")
             Toggle("Banner notification", isOn: binding(\.phaseEnd.banner))
+                .tabFocusable()
                 .settingAnchor("phaseEnd.banner")
         } header: {
             Text("When time's up")
@@ -366,6 +376,7 @@ struct SettingsView: View {
                 let after = (controller.settings.idleNudge.map(\.afterMin).max() ?? 0) + 5
                 controller.updateSettings { $0.idleNudge.append(.init(afterMin: after, type: .banner)) }
             }
+            .tabFocusable()
             .settingAnchor("idleNudge")
         } header: {
             Text("If you don't start the next phase")
@@ -379,6 +390,7 @@ struct SettingsView: View {
     private var stoppingSection: some View {
         Section {
             Toggle("Confirm before stopping", isOn: binding(\.controls.confirmStop))
+                .tabFocusable()
                 .settingAnchor("controls.confirmStop")
         } header: {
             Text("Stopping")
@@ -391,11 +403,14 @@ struct SettingsView: View {
     private var menuBarSection: some View {
         Section("Menu bar") {
             Toggle("Show countdown", isOn: binding(\.display.showCountdown))
+                .tabFocusable()
                 .settingAnchor("display.showCountdown")
             if controller.settings.display.showCountdown {
                 Toggle("Show seconds", isOn: binding(\.display.showSeconds))
+                    .tabFocusable()
                     .settingAnchor("display.showSeconds")
                 Toggle("Show phase icon", isOn: binding(\.display.showPhaseIcon))
+                    .tabFocusable()
                     .settingAnchor("display.showPhaseIcon")
             }
         }
@@ -441,6 +456,7 @@ struct SettingsView: View {
                         Text(profile.settings.name).tag(profile.id)
                     }
                 }
+                .tabFocusable()
                 .settingAnchor("profile.active")
                 ProfileNameField(controller: controller)
                     .settingAnchor("profile.name")
@@ -456,13 +472,16 @@ struct SettingsView: View {
                     fresh.name = "Profile \(library.profiles.count + 1)"
                     controller.updateLibrary { $0.add(fresh, activate: true) }
                 }
+                .tabFocusable()
                 .settingAnchor("profile.manage")
                 Button("Duplicate “\(controller.settings.name)”") {
                     var copy = controller.settings
                     copy.name += " copy"
                     controller.updateLibrary { $0.add(copy, activate: true) }
                 }
+                .tabFocusable()
                 Button("Delete “\(controller.settings.name)”…", role: .destructive) { confirmDelete = true }
+                    .tabFocusable()
                     .disabled(library.profiles.count < 2)
                     .confirmationDialog("Delete “\(controller.settings.name)”?", isPresented: $confirmDelete) {
                         Button("Delete Profile", role: .destructive) {
@@ -474,10 +493,13 @@ struct SettingsView: View {
 
             Section {
                 Button("Import…") { isImporting = true }
+                    .tabFocusable()
                     .settingAnchor("profile.import")
                 Button("Export “\(controller.settings.name)”…") { export(all: false) }
+                    .tabFocusable()
                     .settingAnchor("profile.export")
                 Button("Export All Profiles…") { export(all: true) }
+                    .tabFocusable()
             } header: {
                 Text("Import & export")
             } footer: {
@@ -495,6 +517,7 @@ struct SettingsView: View {
                 Text("Strict").tag(UpomoSettings.GatingMode.strict)
                 Text("Strict + hold to stop").tag(UpomoSettings.GatingMode.strictHoldToStop)
             }
+            .tabFocusable()
             .settingAnchor("gating.mode")
             NumberStepper("“Open for” time", value: binding(\.gating.bypassMinutes), range: 1...60, unit: "min")
                 .settingAnchor("gating.bypassMinutes")
@@ -505,6 +528,7 @@ struct SettingsView: View {
                 Text("Same apps").tag(UpomoSettings.BreakGating.sameList)
                 Text("Separate list").tag(UpomoSettings.BreakGating.separateList)
             }
+            .tabFocusable()
             .settingAnchor("gating.duringBreaks")
         } header: {
             Text("iPhone app blocking")
@@ -583,6 +607,7 @@ private struct ShortcutRecorder: View {
             Button(recording ? "Press keys…" : (KeyShortcut(value)?.display ?? "None")) {
                 recording ? stopRecording() : startRecording()
             }
+            .tabFocusable()
             .font(.body.monospaced())
         }
         .onDisappear(perform: stopRecording)
@@ -730,6 +755,7 @@ private struct PageTab: View {
             .background(isSelected ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }
+        .tabFocusable()
         .buttonStyle(.plain)
         .help(page.summary)
     }
@@ -834,6 +860,7 @@ private struct SyncSettingsSection: View {
     var body: some View {
         Section {
             Toggle("Sync with nearby devices", isOn: $sync.isEnabled)
+                .tabFocusable()
                 .settingAnchor("sync.enabled")
             if sync.isEnabled {
                 HStack {
@@ -857,6 +884,7 @@ private struct SyncSettingsSection: View {
                         draft = PairingCode.generate()
                         commit()
                     }
+                        .tabFocusable()
                 }
                 .settingAnchor("sync.pairingCode")
                 .onChange(of: sync.pairingCode, initial: true) {
@@ -916,26 +944,32 @@ private struct IdleNudgeStepEditor: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Toggle("Enabled", isOn: $step.enabled)
+                    .tabFocusable()
                     .labelsHidden()
                 Picker("Nudge", selection: $step.type) {
                     Text("Colour").tag(UpomoSettings.NudgeType.color)
                     Text("Banner").tag(UpomoSettings.NudgeType.banner)
                 }
+                .tabFocusable()
                 .fixedSize()
                 Spacer()
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "trash")
                 }
+                .tabFocusable()
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remove step")
             }
             NumberStepper("After", value: $step.afterMin, range: 0...240, step: 0.5, unit: "min")
             if step.type == .color {
                 ColorPicker("Colour", selection: $step.color.asColor(), supportsOpacity: false)
+                    .tabFocusable()
             } else {
                 Toggle("Sound", isOn: $step.sound)
+                    .tabFocusable()
             }
             Toggle("Repeat", isOn: $step.repeats)
+                .tabFocusable()
             if step.repeats {
                 NumberStepper("Every", value: $step.repeatEveryMin, range: 0.5...60, step: 0.5, unit: "min")
             }

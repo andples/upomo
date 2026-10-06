@@ -37,3 +37,15 @@ extension View {
             .help(shortcut.map { "\(help) (\($0.display))" } ?? help)
     }
 }
+
+extension View {
+    /// Puts a button, toggle or menu in the Tab order on Mac even when the system "Keyboard
+    /// navigation" setting is off (by default macOS only tabs between text fields). Space activates it.
+    @ViewBuilder func tabFocusable() -> some View {
+        #if os(macOS)
+        focusable(interactions: .activate)
+        #else
+        self
+        #endif
+    }
+}

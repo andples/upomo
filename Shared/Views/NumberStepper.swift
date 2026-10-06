@@ -56,6 +56,7 @@ struct NumberStepper: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 28, alignment: .leading)
                 Stepper(title, value: $value, in: range, step: step)
+                    .tabFocusable()
                     .labelsHidden()
             }
         }

@@ -145,9 +145,12 @@ private struct PopoverView: View {
                 .lineLimit(1)
                 Spacer()
                 Button("Stats…", action: openStats)
+                    .tabFocusable()
                 Button("Settings…", action: openSettings)
+                    .tabFocusable()
                     .settingsShortcut(controller.settings.shortcuts.openSettings, help: "Open settings")
                 Button("Quit", action: quit)
+                    .tabFocusable()
                     .keyboardShortcut("q")
             }
             .controlSize(.small)
