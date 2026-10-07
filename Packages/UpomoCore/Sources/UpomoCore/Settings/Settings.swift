@@ -72,19 +72,27 @@ public struct Settings: Codable, Equatable, Sendable {
         /// A long break replaces the short break after every N work blocks.
         public var longBreakEvery: Int
         public var longBreakEnabled: Bool
+        /// Reset the set (back to the first focus block) after this long without touching the timer.
+        /// Finished blocks stay in history; a block cut off by the reset isn't a pomodoro.
+        public var resetAfterInactivity: Bool
+        public var resetAfterMin: Double
 
         public init(
             workMin: Double = 25,
             shortBreakMin: Double = 5,
             longBreakMin: Double = 15,
             longBreakEvery: Int = 4,
-            longBreakEnabled: Bool = true
+            longBreakEnabled: Bool = true,
+            resetAfterInactivity: Bool = true,
+            resetAfterMin: Double = 180
         ) {
             self.workMin = workMin
             self.shortBreakMin = shortBreakMin
             self.longBreakMin = longBreakMin
             self.longBreakEvery = longBreakEvery
             self.longBreakEnabled = longBreakEnabled
+            self.resetAfterInactivity = resetAfterInactivity
+            self.resetAfterMin = resetAfterMin
         }
 
         public init(from decoder: Decoder) throws {
@@ -95,6 +103,8 @@ public struct Settings: Codable, Equatable, Sendable {
             longBreakMin = try c.decode(.longBreakMin, default: d.longBreakMin)
             longBreakEvery = try c.decode(.longBreakEvery, default: d.longBreakEvery)
             longBreakEnabled = try c.decode(.longBreakEnabled, default: d.longBreakEnabled)
+            resetAfterInactivity = try c.decode(.resetAfterInactivity, default: d.resetAfterInactivity)
+            resetAfterMin = try c.decode(.resetAfterMin, default: d.resetAfterMin)
         }
 
         /// Length of a phase in seconds.

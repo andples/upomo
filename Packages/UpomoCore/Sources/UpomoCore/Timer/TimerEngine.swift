@@ -46,18 +46,47 @@ public struct TimerEngine: Sendable {
     ///
     /// Automatic transitions are stamped with the phase end time rather than `now`, so a device that
     /// catches up late never overrides a user action taken elsewhere after the phase ended.
+    ///
+    /// If the timer has been left alone for longer than `resetAfterMin` (see `resetDate`), the set is
+    /// reset at that moment: phases finished before then are recorded as usual, the phase in progress
+    /// is recorded as unfinished, and the timer goes back to a fresh first focus block with no nudges.
     public func advance(_ state: TimerState, now: Date) -> TimerTransition {
         var state = state
         var sessions: [Session] = []
         var replayed = 0
-        while state.pausedAt == nil, state.duration > 0, let end = state.endDate, end <= now,
-              replayed < Self.maxCatchUpPhases {
+        while replayed < Self.maxCatchUpPhases {
+            let end = state.pausedAt == nil && state.duration > 0 ? state.endDate : nil
+            if let reset = resetDate(for: state), reset <= now, end.map({ reset < $0 }) ?? true {
+                // A phase cut off before it ran at all isn't worth a history entry.
+                if state.startedAt != nil, state.elapsed(at: reset) > 0 {
+                    sessions.append(session(for: state, endedAt: reset, completed: false))
+                }
+                state = .initial(settings: settings, now: reset, deviceID: deviceID)
+                break
+            }
+            guard let end, end <= now else { break }
             sessions.append(session(for: state, endedAt: end, completed: true))
             state = nextPhase(after: state, endedAt: end)
             stamp(&state, at: end)
             replayed += 1
         }
         return TimerTransition(state: state, sessions: sessions)
+    }
+
+    /// When the current state will be reset for inactivity, if it will:
+    /// - waiting for Start: `resetAfterMin` after the previous phase ended;
+    /// - paused: `resetAfterMin` after pausing;
+    /// - running a phase that started by itself (auto-start) since the last button press:
+    ///   `resetAfterMin` after that press.
+    /// A phase you started yourself is never cut off while it runs.
+    public func resetDate(for state: TimerState) -> Date? {
+        let d = settings.durations
+        guard d.resetAfterInactivity, d.resetAfterMin > 0 else { return nil }
+        let limit = d.resetAfterMin * 60
+        guard let startedAt = state.startedAt else { return state.idleSince.map { $0 + limit } }
+        if let pausedAt = state.pausedAt { return pausedAt + limit }
+        if let lastAction = state.lastActionAt, lastAction < startedAt { return lastAction + limit }
+        return nil
     }
 
     public func start(_ state: TimerState, now: Date) -> TimerTransition {
@@ -67,6 +96,7 @@ public struct TimerEngine: Sendable {
         t.state.startedAt = now
         t.state.startedBy = deviceID
         t.state.idleSince = nil
+        t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
     }
@@ -75,6 +105,7 @@ public struct TimerEngine: Sendable {
         var t = advance(state, now: now)
         guard t.state.status(at: now) == .running else { return t }
         t.state.pausedAt = now
+        t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
     }
@@ -84,6 +115,7 @@ public struct TimerEngine: Sendable {
         guard let pausedAt = t.state.pausedAt else { return t }
         t.state.pausedTotal += max(0, now.timeIntervalSince(pausedAt))
         t.state.pausedAt = nil
+        t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
     }
@@ -95,6 +127,7 @@ public struct TimerEngine: Sendable {
             t.sessions.append(session(for: t.state, endedAt: now, completed: false))
         }
         t.state = nextPhase(after: t.state, endedAt: now)
+        t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
     }
@@ -149,7 +182,8 @@ public struct TimerEngine: Sendable {
             duration: durations.duration(for: phase),
             updatedAt: state.updatedAt,
             updatedBy: state.updatedBy,
-            startedBy: state.startedBy
+            startedBy: state.startedBy,
+            lastActionAt: state.lastActionAt
         )
         if settings.autoStarts(phase) {
             next.startedAt = endedAt

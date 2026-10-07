@@ -63,20 +63,27 @@ public struct NudgePlanner: Sendable {
         let end = now + horizon
         var events: [NudgeEvent] = []
         var state = engine.advance(state, now: now).state
+        // Nothing is planned past a reset for inactivity.
+        var cutoff: Date?
 
         // Follow auto-started phases forward until one waits for the user.
         while state.pausedAt == nil, let phaseEnd = state.endDate, phaseEnd <= end, events.count < maxEvents,
               state.duration > 0 {
+            if let reset = engine.resetDate(for: state), reset < phaseEnd {
+                cutoff = reset
+                break
+            }
             let next = engine.nextPhase(after: state, endedAt: phaseEnd)
             events.append(phaseEndEvent(ended: state.phase, next: next.phase, at: phaseEnd))
             state = next
         }
 
-        if state.startedAt == nil, let idleSince = state.idleSince {
+        if cutoff == nil, state.startedAt == nil, let idleSince = state.idleSince {
+            cutoff = engine.resetDate(for: state)
             events += idleEvents(since: idleSince, after: now, until: end)
         }
 
-        return Array(events.filter { $0.date > now && $0.date <= end }
+        return Array(events.filter { event in event.date > now && event.date <= end && (cutoff.map { event.date < $0 } ?? true) }
             .sorted { $0.date < $1.date }
             .prefix(maxEvents))
     }
@@ -108,17 +115,21 @@ public struct NudgePlanner: Sendable {
             .filter({ $0.enabled && $0.type == .color })
             .min(by: { $0.afterMin < $1.afterMin }) else { return nil }
         let state = engine.advance(state, now: now).state
-        let phaseEnd: Date
+        // The state that will be waiting for the user, and when its wait began.
+        let waiting: TimerState
         if state.startedAt == nil {
-            guard let idleSince = state.idleSince else { return nil }
-            phaseEnd = idleSince
+            guard state.idleSince != nil else { return nil }
+            waiting = state
         } else {
             // A paused phase has no end yet.
-            guard state.pausedAt == nil, let end = state.endDate,
-                  engine.nextPhase(after: state, endedAt: end).startedAt == nil else { return nil }
-            phaseEnd = end
+            guard state.pausedAt == nil, let end = state.endDate else { return nil }
+            waiting = engine.nextPhase(after: state, endedAt: end)
+            guard waiting.startedAt == nil else { return nil }
         }
-        return (phaseEnd + firstColor.afterMin * 60, firstColor.color)
+        let date = waiting.idleSince! + firstColor.afterMin * 60
+        // No colour nudge if the set resets for inactivity first.
+        if let reset = engine.resetDate(for: waiting), reset <= date { return nil }
+        return (date, firstColor.color)
     }
 
     // MARK: - Helpers

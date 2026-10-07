@@ -85,6 +85,9 @@ public enum SettingsIO {
         where !(value > 0 && value <= maxMinutes) {
             problems.append("durations.\(key) must be between 0 and \(Int(maxMinutes)) minutes")
         }
+        if !(d.resetAfterMin >= 10 && d.resetAfterMin <= maxMinutes) {
+            problems.append("durations.resetAfterMin must be between 10 and \(Int(maxMinutes)) minutes")
+        }
         if d.longBreakEvery < 1 {
             problems.append("durations.longBreakEvery must be at least 1")
         }

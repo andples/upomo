@@ -83,6 +83,7 @@ import Testing
     @Test func repeatsLongInThePastDoNotStarveTheTimeline() {
         var settings = Settings.default
         settings.idleNudge = [.init(afterMin: 0, type: .banner, repeats: true, repeatEveryMin: 1)]
+        settings.durations.resetAfterInactivity = false // this test waits 10 hours on purpose
         let idle = engine.advance(running, now: t0.plus(minutes: 25)).state
         let now = t0.plus(minutes: 25 + 600.5)
         let events = NudgePlanner(settings: settings, maxEvents: 5).timeline(for: idle, now: now)
