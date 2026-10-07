@@ -6,8 +6,9 @@ import Testing
     let engine = makeEngine()
     var running: TimerState { engine.start(freshState(), now: t0).state }
 
-    func snapshot(_ state: TimerState, _ settings: Settings = .default, at now: Date) -> LiveActivitySnapshot? {
-        LiveActivitySnapshot.make(for: state, settings: settings, now: now)
+    /// The snapshot as the device that started the timer ("mac" in these tests) sees it.
+    func snapshot(_ state: TimerState, _ settings: Settings = .default, at now: Date, on device: String = "mac") -> LiveActivitySnapshot? {
+        LiveActivitySnapshot.make(for: state, settings: settings, deviceID: device, now: now)
     }
 
     @Test func stoppedTimerHasNoActivity() {
@@ -69,6 +70,42 @@ import Testing
         #expect(s.staleDate == nil)
         #expect(s.nudgeColor == nil)
         #expect(s.highlightColor == nil)
+    }
+
+    @Test func byDefaultOnlyTheStartingDeviceShowsIt() {
+        // Started on the Mac: the iPhone shows nothing, so macOS has nothing to mirror back.
+        #expect(snapshot(running, at: t0, on: "phone") == nil)
+        #expect(snapshot(running, at: t0, on: "mac") != nil)
+
+        var always = Settings.default
+        always.display.liveActivity = .always
+        #expect(snapshot(running, always, at: t0, on: "phone") != nil)
+
+        var off = Settings.default
+        off.display.liveActivity = .off
+        #expect(snapshot(running, off, at: t0, on: "mac") == nil)
+    }
+
+    @Test func startedByCarriesThroughPhasesUntilAnotherDeviceStarts() {
+        // Phone starts focus; the break that follows still belongs to the phone's run…
+        let phone = makeEngine(device: "phone")
+        var s = phone.start(freshState(), now: t0).state
+        s = phone.advance(s, now: t0.plus(minutes: 26)).state
+        #expect(s.startedBy == "phone")
+        #expect(snapshot(s, at: t0.plus(minutes: 26), on: "phone")?.mode == .waiting)
+        // …until the Mac starts the break: then the phone's activity goes away.
+        s = makeEngine(device: "mac").start(s, now: t0.plus(minutes: 27)).state
+        #expect(s.startedBy == "mac")
+        #expect(snapshot(s, at: t0.plus(minutes: 28), on: "phone") == nil)
+        // Stopping clears it.
+        #expect(makeEngine().stop(s, now: t0.plus(minutes: 29)).state.startedBy == nil)
+    }
+
+    @Test func autoStartedPhasesKeepTheStarter() {
+        var settings = Settings.default
+        settings.autoStart = .init(breaks: true, work: true)
+        let s = makeEngine(settings, device: "phone").start(freshState(settings), now: t0).state
+        #expect(makeEngine(settings, device: "mac").advance(s, now: t0.plus(minutes: 40)).state.startedBy == "phone")
     }
 
     @Test func snapshotRoundTripsThroughJSON() throws {

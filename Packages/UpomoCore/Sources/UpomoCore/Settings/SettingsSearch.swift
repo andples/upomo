@@ -99,6 +99,10 @@ public enum SettingsSearch {
         .init("idleNudge", "Reminders if you don't start", page: "alerts", section: "If you don't start the next phase",
               aliases: ["nudge", "idle", "yellow", "remind", "nag", "repeat", "waiting", "forgot", "colour", "color"]),
 
+        .init("display.liveActivity", "Live Activity", page: "alerts", section: "On the Lock Screen",
+              aliases: ["lock screen", "dynamic island", "widget", "mac menu bar", "mirroring", "duplicate", "pill"],
+              platforms: [.iPhone]),
+
         // Controls
         .init("controls.confirmStop", "Confirm before stopping", page: "controls", section: "Stopping",
               aliases: ["stop", "reset", "accidental", "misclick", "are you sure", "safety", "confirmation"]),

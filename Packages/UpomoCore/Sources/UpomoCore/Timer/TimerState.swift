@@ -38,6 +38,9 @@ public struct TimerState: Codable, Equatable, Sendable {
     public var idleSince: Date?
     public var updatedAt: Date
     public var updatedBy: String
+    /// The device that started the current run of phases. Carried through phases that follow
+    /// (auto-started or waiting) until another device starts one, or the timer is stopped.
+    public var startedBy: String?
 
     public init(
         phase: Phase = .work,
@@ -48,7 +51,8 @@ public struct TimerState: Codable, Equatable, Sendable {
         pausedTotal: TimeInterval = 0,
         idleSince: Date? = nil,
         updatedAt: Date,
-        updatedBy: String
+        updatedBy: String,
+        startedBy: String? = nil
     ) {
         self.phase = phase
         self.cycleIndex = cycleIndex
@@ -59,6 +63,7 @@ public struct TimerState: Codable, Equatable, Sendable {
         self.idleSince = idleSince
         self.updatedAt = updatedAt
         self.updatedBy = updatedBy
+        self.startedBy = startedBy
     }
 
     /// A fresh timer waiting to start the first work block.

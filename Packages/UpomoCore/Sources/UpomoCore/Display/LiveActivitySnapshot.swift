@@ -60,8 +60,14 @@ public struct LiveActivitySnapshot: Codable, Hashable, Sendable {
 
     public var phaseName: String { TimerDisplay.phaseName(phase) }
 
-    /// The Live Activity for `state`, or `nil` when the timer is stopped and no activity should show.
-    public static func make(for state: TimerState, settings: Settings, now: Date) -> LiveActivitySnapshot? {
+    /// The Live Activity for `state` on device `deviceID`, or `nil` when none should show: the timer
+    /// is stopped, Live Activities are off, or (by default) the run was started on another device.
+    public static func make(for state: TimerState, settings: Settings, deviceID: String, now: Date) -> LiveActivitySnapshot? {
+        switch settings.display.liveActivity {
+        case .off: return nil
+        case .startedOnThisDevice where state.startedBy != deviceID: return nil
+        case .always, .startedOnThisDevice: break
+        }
         let state = TimerEngine(settings: settings, deviceID: "live-activity").advance(state, now: now).state
         let planner = NudgePlanner(settings: settings)
         let nudge = planner.colorNudge(for: state, now: now)

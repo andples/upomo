@@ -166,6 +166,16 @@ public struct Settings: Codable, Equatable, Sendable {
         }
     }
 
+    /// When the iPhone shows its Live Activity (Lock Screen and Dynamic Island).
+    public enum LiveActivityMode: String, Codable, Sendable, CaseIterable {
+        case always
+        /// Only for timers started on that iPhone. macOS mirrors iPhone Live Activities into the
+        /// menu bar with no way for apps to opt out, so this avoids a duplicate timer on the Mac
+        /// when you start it there.
+        case startedOnThisDevice
+        case off
+    }
+
     /// How the timer is shown in the Mac menu bar (and other compact places).
     public struct Display: Codable, Equatable, Sendable {
         /// Show the remaining time next to the icon. Off by default: just the icon, which still changes colour.
@@ -173,11 +183,19 @@ public struct Settings: Codable, Equatable, Sendable {
         public var showSeconds: Bool
         /// Ignored (the icon is shown) when the countdown is off, so the item is never empty.
         public var showPhaseIcon: Bool
+        /// iPhone Live Activity.
+        public var liveActivity: LiveActivityMode
 
-        public init(showCountdown: Bool = false, showSeconds: Bool = true, showPhaseIcon: Bool = true) {
+        public init(
+            showCountdown: Bool = false,
+            showSeconds: Bool = true,
+            showPhaseIcon: Bool = true,
+            liveActivity: LiveActivityMode = .startedOnThisDevice
+        ) {
             self.showCountdown = showCountdown
             self.showSeconds = showSeconds
             self.showPhaseIcon = showPhaseIcon
+            self.liveActivity = liveActivity
         }
 
         public init(from decoder: Decoder) throws {
@@ -186,6 +204,7 @@ public struct Settings: Codable, Equatable, Sendable {
             showCountdown = try c.decode(.showCountdown, default: d.showCountdown)
             showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
             showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
+            liveActivity = try c.decode(.liveActivity, default: d.liveActivity)
         }
     }
 

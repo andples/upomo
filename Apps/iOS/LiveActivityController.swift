@@ -14,7 +14,7 @@ final class LiveActivityController {
     private var pending: Task<Void, Never>?
 
     func update(from app: AppState, now: Date) {
-        let snapshot = LiveActivitySnapshot.make(for: app.timer, settings: app.settings, now: now)
+        let snapshot = LiveActivitySnapshot.make(for: app.timer, settings: app.settings, deviceID: app.deviceID, now: now)
         guard lastSnapshot != .some(snapshot) else { return }
         lastSnapshot = snapshot
         let previous = pending

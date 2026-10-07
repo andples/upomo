@@ -65,6 +65,7 @@ public struct TimerEngine: Sendable {
         guard t.state.status(at: now) == .notStarted else { return t }
         t.state.duration = settings.durations.duration(for: t.state.phase)
         t.state.startedAt = now
+        t.state.startedBy = deviceID
         t.state.idleSince = nil
         stamp(&t.state, at: now)
         return t
@@ -147,7 +148,8 @@ public struct TimerEngine: Sendable {
             cycleIndex: cycleIndex,
             duration: durations.duration(for: phase),
             updatedAt: state.updatedAt,
-            updatedBy: state.updatedBy
+            updatedBy: state.updatedBy,
+            startedBy: state.startedBy
         )
         if settings.autoStarts(phase) {
             next.startedAt = endedAt
