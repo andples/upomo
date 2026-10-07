@@ -267,6 +267,7 @@ struct SettingsView: View {
             case .timer:
                 lengthsSection
                 autoStartSection
+                inactivitySection
             case .alerts:
                 phaseEndSection
                 idleNudgeSection
@@ -331,6 +332,31 @@ struct SettingsView: View {
             Text("Starting the next phase")
         } footer: {
             Text("When off, the timer waits for you to press Start.")
+        }
+    }
+
+    private var inactivitySection: some View {
+        Section {
+            Toggle("Reset after inactivity", isOn: binding(\.durations.resetAfterInactivity))
+                .tabFocusable()
+                .settingAnchor("durations.resetAfterInactivity")
+            if controller.settings.durations.resetAfterInactivity {
+                NumberStepper(
+                    "Reset after",
+                    value: Binding(
+                        get: { controller.settings.durations.resetAfterMin / 60 },
+                        set: { hours in controller.updateSettings { $0.durations.resetAfterMin = hours * 60 } }
+                    ),
+                    range: 0.5...24,
+                    step: 0.5,
+                    unit: "h"
+                )
+                .settingAnchor("durations.resetAfterMin")
+            }
+        } header: {
+            Text("When you step away")
+        } footer: {
+            Text("Untouched for this long, the set starts over. Finished blocks still count.")
         }
     }
 

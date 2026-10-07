@@ -23,6 +23,7 @@ The app may go to the App Store later, so the design should avoid shortcuts that
   - +5 min: Mac menu bar and iPhone Dynamic Island / Lock Screen turn **yellow**.
   - +15 min: **one** normal banner.
   - Each step can be turned on or off and retimed. Obtrusive alerts (repeating, with sound) are available but off by default.
+- **Reset after inactivity** (added 2026-10-07): if the timer is left alone for 3 h (configurable, can be off), the set resets to a fresh first focus block with no reminders. Finished blocks stay in history; the block in progress is saved as unfinished, not a pomodoro. Inactivity counts from the phase end (waiting), the pause, or the last button press for auto-started phases; a block the user started is never cut off.
 - **Phase end:** subtle by default (colour change plus soft chime/haptic, no banner). Configurable.
 - **Gating modes, all implemented:**
   - Nudge: shield with "open for N min", bypasses logged.
