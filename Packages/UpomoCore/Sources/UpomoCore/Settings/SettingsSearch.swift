@@ -13,15 +13,19 @@ public struct SettingsSearchItem: Equatable, Hashable, Sendable, Identifiable {
     /// Hidden synonyms that also find this setting.
     public var aliases: [String]
     public var platforms: Set<Platform>
+    /// A plain-language explanation, shown behind an ⓘ button. Only for settings whose name
+    /// doesn't say enough on its own.
+    public var help: String?
 
     public init(_ id: String, _ title: String, page: String, section: String, aliases: [String] = [],
-                platforms: Set<Platform> = [.mac, .iPhone]) {
+                platforms: Set<Platform> = [.mac, .iPhone], help: String? = nil) {
         self.id = id
         self.title = title
         self.page = page
         self.section = section
         self.aliases = aliases
         self.platforms = platforms
+        self.help = help
     }
 }
 
@@ -38,7 +42,7 @@ public enum SettingsSearch {
             guard item.platforms.contains(platform) else { return nil }
             let title = words(item.title)
             let aliases = item.aliases.flatMap(words)
-            let context = words(item.section) + words(item.page)
+            let context = words(item.section) + words(item.page) + words(item.help ?? "")
             var score = 0
             for token in tokens {
                 if title.contains(where: { $0.hasPrefix(token) }) {
@@ -58,6 +62,11 @@ public enum SettingsSearch {
     }
 
     /// Lowercased, accent-free words; punctuation splits words ("Start / pause" → start, pause).
+    /// The catalog entry for a settings row, e.g. to show its explanation.
+    public static func item(_ id: String) -> SettingsSearchItem? {
+        catalog.first { $0.id == id }
+    }
+
     static func words(_ text: String) -> [String] {
         normalize(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
     }
@@ -79,33 +88,41 @@ public enum SettingsSearch {
         .init("durations.longBreakMin", "Long break length", page: "timer", section: "Focus & break lengths",
               aliases: ["rest", "duration", "minutes"]),
         .init("durations.longBreakEvery", "Long break every N focus blocks", page: "timer", section: "Focus & break lengths",
-              aliases: ["cycle", "set", "rounds", "interval", "frequency", "pomodoros"]),
+              aliases: ["cycle", "set", "rounds", "interval", "frequency", "pomodoros"],
+              help: "A set is this many focus blocks. After the last one you get a long break instead of a short one, then a new set starts. The dots under the timer show how far through the set you are."),
         .init("autoStart.breaks", "Start breaks automatically", page: "timer", section: "Starting the next phase",
-              aliases: ["auto", "automatic", "continue", "chain", "autostart"]),
+              aliases: ["auto", "automatic", "continue", "chain", "autostart"],
+              help: "When on, a break begins the moment a focus block ends. When off, upomo waits for you to press Start, and the reminders below can nudge you if you forget."),
         .init("autoStart.work", "Start focus automatically", page: "timer", section: "Starting the next phase",
-              aliases: ["auto", "automatic", "continue", "chain", "autostart", "work", "pomodoro"]),
+              aliases: ["auto", "automatic", "continue", "chain", "autostart", "work", "pomodoro"],
+              help: "When on, the next focus block begins the moment a break ends. When off, upomo waits for you to press Start."),
 
         // Alerts
         .init("phaseEnd.color", "Change colour when time's up", page: "alerts", section: "When time's up",
-              aliases: ["color", "highlight", "green", "tint", "finished", "done", "end"]),
+              aliases: ["color", "highlight", "green", "tint", "finished", "done", "end"],
+              help: "When a phase ends, the menu bar icon and the iPhone Live Activity turn this colour until you start the next one, so you can tell at a glance that the timer is waiting for you."),
         .init("phaseEnd.highlightColor", "Time's up colour", page: "alerts", section: "When time's up",
               aliases: ["color", "highlight", "green", "tint"]),
         .init("phaseEnd.sound", "Sound", page: "alerts", section: "When time's up",
               aliases: ["chime", "audio", "ding", "alarm", "noise", "beep", "volume", "tink"]),
         .init("phaseEnd.haptic", "Haptic", page: "alerts", section: "When time's up",
-              aliases: ["vibrate", "vibration", "buzz", "taptic", "feedback"]),
+              aliases: ["vibrate", "vibration", "buzz", "taptic", "feedback"],
+              help: "A short vibration on iPhone, or a tap on a Force Touch trackpad on Mac. Plays while upomo is open."),
         .init("phaseEnd.banner", "Banner notification", page: "alerts", section: "When time's up",
-              aliases: ["notification", "notify", "alert", "popup", "push", "message"]),
+              aliases: ["notification", "notify", "alert", "popup", "push", "message"],
+              help: "A notification that also appears when upomo is in the background or your phone is locked. Leave it off for a quieter alert: just the colour change and sound."),
         .init("idleNudge", "Reminders if you don't start", page: "alerts", section: "If you don't start the next phase",
-              aliases: ["nudge", "idle", "yellow", "remind", "nag", "repeat", "waiting", "forgot", "colour", "color"]),
+              aliases: ["nudge", "idle", "yellow", "remind", "nag", "repeat", "waiting", "forgot", "colour", "color"],
+              help: "If a phase ends and you don’t start the next one, reminders step in after the time you set. A colour reminder tints the menu bar icon and Live Activity (yellow by default); a banner reminder sends a notification. Repeating reminders keep going until you press Start."),
 
-        .init("display.liveActivity", "Live Activity", page: "alerts", section: "On the Lock Screen",
+        .init("display.liveActivity", "iPhone Live Activity", page: "alerts", section: "On the Lock Screen",
               aliases: ["lock screen", "dynamic island", "widget", "mac menu bar", "mirroring", "duplicate", "pill"],
-              platforms: [.iPhone]),
+              help: "Shows the timer on your iPhone’s Lock Screen and in the Dynamic Island. macOS also copies iPhone Live Activities into the Mac menu bar, and apps can’t prevent that. “Only timers started on iPhone” avoids a second timer on your Mac when you start from the Mac; timers you start on the iPhone still show."),
 
         // Controls
         .init("controls.confirmStop", "Confirm before stopping", page: "controls", section: "Stopping",
-              aliases: ["stop", "reset", "accidental", "misclick", "are you sure", "safety", "confirmation"]),
+              aliases: ["stop", "reset", "accidental", "misclick", "are you sure", "safety", "confirmation"],
+              help: "Stop throws away the current block and starts a fresh set. With this on, Stop asks once more first, so a misclick can’t reset your progress. It’s skipped in “Strict + hold to stop” mode, where holding the button already confirms."),
         .init("display.showCountdown", "Show countdown in menu bar", page: "controls", section: "Menu bar",
               aliases: ["timer", "clock", "status bar", "top bar", "remaining", "time left", "numbers"],
               platforms: [.mac]),
@@ -114,7 +131,8 @@ public enum SettingsSearch {
         .init("display.showPhaseIcon", "Show phase icon", page: "controls", section: "Menu bar",
               aliases: ["icon", "symbol", "image"], platforms: [.mac]),
         .init("shortcuts.openMenu", "Open timer menu shortcut", page: "controls", section: "Keyboard shortcuts",
-              aliases: ["hotkey", "global", "keyboard", "key", "popover", "show"], platforms: [.mac]),
+              aliases: ["hotkey", "global", "keyboard", "key", "popover", "show"], platforms: [.mac],
+              help: "Opens the timer menu from any app, so it must include ⌘, ⌃ or ⌥. The other shortcuts only work while the timer menu is open."),
         .init("shortcuts.startPause", "Start / pause shortcut", page: "controls", section: "Keyboard shortcuts",
               aliases: ["hotkey", "keyboard", "key", "play", "resume"], platforms: [.mac]),
         .init("shortcuts.skip", "Skip shortcut", page: "controls", section: "Keyboard shortcuts",
@@ -126,7 +144,8 @@ public enum SettingsSearch {
 
         // Profiles
         .init("profile.active", "Active profile", page: "profiles", section: "Active profile",
-              aliases: ["switch", "preset", "mode", "change profile"]),
+              aliases: ["switch", "preset", "mode", "change profile"],
+              help: "A profile is a complete set of settings. Keep several, e.g. “Deep work” and “Test (1 min)”, and switch between them here. The active profile syncs to your other devices."),
         .init("profile.name", "Profile name", page: "profiles", section: "Active profile",
               aliases: ["rename", "title"]),
         .init("profile.manage", "New, duplicate or delete a profile", page: "profiles", section: "Manage",
@@ -140,16 +159,21 @@ public enum SettingsSearch {
         .init("sync.enabled", "Sync with nearby devices", page: "sync", section: "Sync with your other devices",
               aliases: ["iphone", "mac", "connect", "pair", "devices", "bluetooth", "wifi", "continuity", "phone"]),
         .init("sync.pairingCode", "Pairing code", page: "sync", section: "Sync with your other devices",
-              aliases: ["code", "pair", "password", "link", "connect"]),
+              aliases: ["code", "pair", "password", "link", "connect"],
+              help: "Your Mac and iPhone only sync with devices that know the same code, so nobody else nearby can connect. The code itself is never sent: devices prove they know it without revealing it."),
 
         // App blocking
         .init("gating.mode", "App blocking mode", page: "blocking", section: "iPhone app blocking",
-              aliases: ["block", "distraction", "screen time", "apps", "lock", "strict", "gating", "shield"]),
+              aliases: ["block", "distraction", "screen time", "apps", "lock", "strict", "gating", "shield"],
+              help: "Nudge: blocked apps show a screen with “Open for a few minutes”, and every bypass is counted in Stats. Strict: no way past the block until the focus block ends. Strict + hold to stop: like Strict, and ending a focus block early means holding the Stop button."),
         .init("gating.bypassMinutes", "“Open for” time", page: "blocking", section: "iPhone app blocking",
-              aliases: ["bypass", "allow", "unlock", "grace", "exception"]),
+              aliases: ["bypass", "allow", "unlock", "grace", "exception"],
+              help: "In Nudge mode, how long a blocked app stays open after you choose to open it anyway."),
         .init("gating.holdToStopSeconds", "Hold to stop", page: "blocking", section: "iPhone app blocking",
-              aliases: ["friction", "hold", "long press", "stop"]),
+              aliases: ["friction", "hold", "long press", "stop"],
+              help: "In “Strict + hold to stop” mode, how long you have to hold Stop to end a focus block early."),
         .init("gating.duringBreaks", "Block apps during breaks", page: "blocking", section: "iPhone app blocking",
-              aliases: ["rest", "break list", "separate list"]),
+              aliases: ["rest", "break list", "separate list"],
+              help: "Off: all apps are free during breaks. Same apps: keep blocking the focus list. Separate list: block a different set of apps during breaks."),
     ]
 }

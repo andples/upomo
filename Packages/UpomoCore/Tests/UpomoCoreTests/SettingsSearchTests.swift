@@ -58,6 +58,20 @@ import Testing
         #expect(top("vibrate", on: .iPhone) == "phaseEnd.haptic")
     }
 
+    @Test func explanationsAreSearchableButRankBelowTitles() {
+        #expect(top("mirroring") == "display.liveActivity")
+        #expect(top("misclick") == "controls.confirmStop")
+        // "trackpad" only appears in the Haptic explanation.
+        #expect(top("trackpad") == "phaseEnd.haptic")
+    }
+
+    @Test func complicatedSettingsHaveExplanations() {
+        for id in ["display.liveActivity", "durations.longBreakEvery", "idleNudge", "gating.mode", "sync.pairingCode", "controls.confirmStop"] {
+            #expect(SettingsSearch.item(id)?.help?.isEmpty == false, "\(id) needs an explanation")
+        }
+        #expect(SettingsSearch.item("phaseEnd.sound")?.help == nil, "self-explanatory settings stay uncluttered")
+    }
+
     @Test func catalogIsWellFormed() {
         let catalog = SettingsSearch.catalog
         #expect(Set(catalog.map(\.id)).count == catalog.count, "IDs are unique")
