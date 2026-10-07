@@ -270,6 +270,7 @@ struct SettingsView: View {
             case .alerts:
                 phaseEndSection
                 idleNudgeSection
+                liveActivitySection
             case .controls:
                 stoppingSection
                 #if os(macOS)
@@ -382,6 +383,18 @@ struct SettingsView: View {
             Text("If you don't start the next phase")
         } footer: {
             Text("Reminders run once, a set time after a phase ends. Repeating reminders keep going until you start.")
+        }
+    }
+
+    private var liveActivitySection: some View {
+        Section("On the Lock Screen") {
+            Picker("iPhone Live Activity", selection: binding(\.display.liveActivity)) {
+                Text("Always").tag(UpomoSettings.LiveActivityMode.always)
+                Text("Only timers started on iPhone").tag(UpomoSettings.LiveActivityMode.startedOnThisDevice)
+                Text("Off").tag(UpomoSettings.LiveActivityMode.off)
+            }
+            .tabFocusable()
+            .settingAnchor("display.liveActivity")
         }
     }
 
@@ -683,19 +696,26 @@ private struct SettingAnchor: ViewModifier {
     @Environment(\.settingsHighlight) private var highlight
 
     func body(content: Content) -> some View {
-        content
-            .id(id)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.accentColor.opacity(highlight == id ? 0.22 : 0))
-                    .padding(-4)
-                    .animation(.easeOut(duration: 0.4), value: highlight)
-            )
+        HStack(spacing: 8) {
+            content
+            // Settings that need explaining get an ⓘ, with the text from the search catalog.
+            if let item = SettingsSearch.item(id), let help = item.help {
+                InfoButton(title: item.title, text: help)
+            }
+        }
+        .id(id)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.accentColor.opacity(highlight == id ? 0.22 : 0))
+                .padding(-4)
+                .animation(.easeOut(duration: 0.4), value: highlight)
+        )
     }
 }
 
 extension View {
-    /// Marks a settings row so search results can scroll to and highlight it. `id` matches `SettingsSearch.catalog`.
+    /// Marks a settings row so search results can scroll to and highlight it, and adds an ⓘ
+    /// explanation if the setting has one. `id` matches `SettingsSearch.catalog`.
     func settingAnchor(_ id: String) -> some View {
         modifier(SettingAnchor(id: id))
     }
