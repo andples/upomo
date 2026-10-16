@@ -39,7 +39,7 @@ import Testing
 
     @Test func defaults() {
         let s = Settings.default.shortcuts
-        #expect(s.openMenu == "cmd+shift+p")
+        #expect(s.openMenu == "opt+ctrl+p")
         #expect([s.startPause, s.skip, s.stop, s.openSettings] == ["p", "s", "x", "cmd+,"])
         #expect(SettingsIO.validate(.default).isEmpty)
     }
@@ -52,7 +52,7 @@ import Testing
 
     @Test func validation() {
         #expect(problems { $0.openMenu = "p" } == ["shortcuts.openMenu needs cmd, ctrl or opt (it works in every app)"])
-        #expect(problems { $0.skip = "cmd+" } == [#"shortcuts.skip isn't a shortcut like "cmd+shift+p" or "p""#])
+        #expect(problems { $0.skip = "cmd+" } == [#"shortcuts.skip isn't a shortcut like "opt+ctrl+p" or "p""#])
         #expect(problems { $0.stop = "P" } == ["shortcuts.stop is the same key as shortcuts.startPause"])
         #expect(problems { $0.openSettings = "s" } == ["shortcuts.openSettings is the same key as shortcuts.skip"])
         #expect(problems { $0.openMenu = ""; $0.stop = "" }.isEmpty, "empty turns a shortcut off")

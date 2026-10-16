@@ -108,7 +108,7 @@ public enum SettingsIO {
         let shortcuts = settings.shortcuts
         for (name, value) in [("openMenu", shortcuts.openMenu)] + shortcuts.inMenu where !value.isEmpty {
             if KeyShortcut(value) == nil {
-                problems.append("shortcuts.\(name) isn't a shortcut like \"cmd+shift+p\" or \"p\"")
+                problems.append("shortcuts.\(name) isn't a shortcut like \"opt+ctrl+p\" or \"p\"")
             }
         }
         if let open = KeyShortcut(shortcuts.openMenu), !open.hasCommandLikeModifier {

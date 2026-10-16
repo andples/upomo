@@ -245,7 +245,7 @@ public struct Settings: Codable, Equatable, Sendable {
         public var openSettings: String
 
         public init(
-            openMenu: String = "cmd+shift+p",
+            openMenu: String = "opt+ctrl+p",
             startPause: String = "p",
             skip: String = "s",
             stop: String = "x",
