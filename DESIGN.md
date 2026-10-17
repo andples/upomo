@@ -24,6 +24,9 @@ The app may go to the App Store later, so the design should avoid shortcuts that
   - +15 min: **one** normal banner.
   - Each step can be turned on or off and retimed. Obtrusive alerts (repeating, with sound) are available but off by default.
 - **Reset after inactivity** (added 2026-10-07): if the timer is left alone for 3 h (configurable, can be off), the set resets to a fresh first focus block with no reminders. Finished blocks stay in history; the block in progress is saved as unfinished, not a pomodoro. Inactivity counts from the phase end (waiting), the pause, or the last button press for auto-started phases; a block the user started is never cut off.
+- **Pause when you step away** (added 2026-10-17, Mac): if the Mac sees no keyboard or mouse input for 5 min (configurable, can be off) during a running work block, the timer pauses, **backdated to the last input** so the time away isn't counted. Breaks are not paused by default (configurable). Closing the lid or sleeping counts as stepping away from the moment of sleep, so the pause is applied on wake. The backdated pause never goes earlier than the last timer button press on any device, so resuming on the iPhone isn't undone by an idle Mac. The pause is automatic: it doesn't count as a button press for the inactivity reset, and it syncs like any other pause.
+  - **Auto-resume** (off by default): the first keyboard or mouse input after an automatic pause resumes the timer. It never resumes a pause the user made.
+  - Not done: iPhone motion detection. iOS only lets the app check motion history when it next runs, so it can't pause in the moment; the Mac signal covers the "stood up from the desk" case.
 - **Phase end:** subtle by default (colour change plus soft chime/haptic, no banner). Configurable.
 - **Gating modes, all implemented:**
   - Nudge: shield with "open for N min", bypasses logged.
