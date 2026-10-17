@@ -105,6 +105,7 @@ public struct TimerEngine: Sendable {
         var t = advance(state, now: now)
         guard t.state.status(at: now) == .running else { return t }
         t.state.pausedAt = now
+        t.state.pausedByIdle = false
         t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
@@ -115,9 +116,43 @@ public struct TimerEngine: Sendable {
         guard let pausedAt = t.state.pausedAt else { return t }
         t.state.pausedTotal += max(0, now.timeIntervalSince(pausedAt))
         t.state.pausedAt = nil
+        t.state.pausedByIdle = false
         t.state.lastActionAt = now
         stamp(&t.state, at: now)
         return t
+    }
+
+    /// Pauses because you stepped away (`settings.idlePause`), backdated to when you left.
+    ///
+    /// You left at the latest of `lastInputAt` (last keyboard or mouse input, or when the Mac went to
+    /// sleep), the last button press on any device and the phase's start, so a resume elsewhere is
+    /// never undone. Acts only once that is at least `afterMin` ago and the phase was running then
+    /// and is eligible (work, or breaks with `duringBreaks`). Phases that finished before you left
+    /// are recorded as usual first.
+    ///
+    /// The pause is automatic: it doesn't count as a button press (`lastActionAt` is untouched) and
+    /// sets `pausedByIdle`. It is stamped at `now` for sync, but the reset after inactivity counts
+    /// from the backdated pause, so it may apply straight away.
+    public func idlePause(_ state: TimerState, lastInputAt: Date?, now: Date) -> TimerTransition {
+        let idle = settings.idlePause
+        guard idle.enabled, idle.afterMin > 0,
+              let leftAt = [lastInputAt, state.lastActionAt, state.startedAt].compactMap({ $0 }).max(),
+              now.timeIntervalSince(leftAt) >= idle.afterMin * 60 else { return advance(state, now: now) }
+        var t = advance(state, now: leftAt)
+        guard t.state.status(at: leftAt) == .running, idle.applies(to: t.state.phase) else { return advance(state, now: now) }
+        t.state.pausedAt = leftAt
+        t.state.pausedByIdle = true
+        stamp(&t.state, at: now)
+        let rest = advance(t.state, now: now)
+        return TimerTransition(state: rest.state, sessions: t.sessions + rest.sessions)
+    }
+
+    /// Resumes an automatic pause when you're back (`idlePause.autoResume`). Never resumes a pause you made.
+    public func idleResume(_ state: TimerState, now: Date) -> TimerTransition {
+        let t = advance(state, now: now)
+        let idle = settings.idlePause
+        guard idle.enabled, idle.autoResume, t.state.pausedAt != nil, t.state.pausedByIdle else { return t }
+        return resume(state, now: now)
     }
 
     /// Ends the current phase now (recording it as incomplete if it had started) and moves to the next.

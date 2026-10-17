@@ -67,6 +67,23 @@ public struct AppState: Equatable, Sendable {
         return apply(engine.perform(action, on: timer, now: now))
     }
 
+    /// Pauses if you've stepped away (see `TimerEngine.idlePause`). Call it periodically right after
+    /// `tick` with the time of the last keyboard or mouse input, and on wake with the time the Mac
+    /// went to sleep *before* `tick`, so a block you slept through isn't counted as finished. Like a
+    /// button press, events that came due before `now` aren't reported by the next `tick`.
+    @discardableResult
+    public mutating func idlePause(lastInputAt: Date?, now: Date) -> Changes {
+        lastTick = max(lastTick, now)
+        return apply(engine.idlePause(timer, lastInputAt: lastInputAt, now: now))
+    }
+
+    /// Resumes an automatic pause on the first input after it (see `TimerEngine.idleResume`).
+    @discardableResult
+    public mutating func idleResume(now: Date) -> Changes {
+        lastTick = max(lastTick, now)
+        return apply(engine.idleResume(timer, now: now))
+    }
+
     private mutating func apply(_ transition: TimerTransition) -> Changes {
         var changes: Changes = []
         if transition.state != timer {

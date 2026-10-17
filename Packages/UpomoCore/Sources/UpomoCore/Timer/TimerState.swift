@@ -44,6 +44,9 @@ public struct TimerState: Codable, Equatable, Sendable {
     /// The last time someone pressed a timer button (start, pause, resume, skip, stop).
     /// Automatic phase changes don't count; drives the reset after inactivity.
     public var lastActionAt: Date?
+    /// The current pause was made automatically because you stepped away from the Mac, so it may
+    /// be resumed automatically too. `false` for pauses you made and when not paused.
+    public var pausedByIdle: Bool
 
     public init(
         phase: Phase = .work,
@@ -56,7 +59,8 @@ public struct TimerState: Codable, Equatable, Sendable {
         updatedAt: Date,
         updatedBy: String,
         startedBy: String? = nil,
-        lastActionAt: Date? = nil
+        lastActionAt: Date? = nil,
+        pausedByIdle: Bool = false
     ) {
         self.phase = phase
         self.cycleIndex = cycleIndex
@@ -69,6 +73,24 @@ public struct TimerState: Codable, Equatable, Sendable {
         self.updatedBy = updatedBy
         self.startedBy = startedBy
         self.lastActionAt = lastActionAt
+        self.pausedByIdle = pausedByIdle
+    }
+
+    /// State files and sync messages written before a field existed still decode.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        phase = try c.decode(Phase.self, forKey: .phase)
+        cycleIndex = try c.decode(Int.self, forKey: .cycleIndex)
+        duration = try c.decode(TimeInterval.self, forKey: .duration)
+        startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt)
+        pausedAt = try c.decodeIfPresent(Date.self, forKey: .pausedAt)
+        pausedTotal = try c.decode(TimeInterval.self, forKey: .pausedTotal)
+        idleSince = try c.decodeIfPresent(Date.self, forKey: .idleSince)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        updatedBy = try c.decode(String.self, forKey: .updatedBy)
+        startedBy = try c.decodeIfPresent(String.self, forKey: .startedBy)
+        lastActionAt = try c.decodeIfPresent(Date.self, forKey: .lastActionAt)
+        pausedByIdle = try c.decode(.pausedByIdle, default: false)
     }
 
     /// A fresh timer waiting to start the first work block.
