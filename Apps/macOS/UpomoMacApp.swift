@@ -50,9 +50,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.sync.broadcast(changes)
             if changes.contains(.library) { self?.registerHotKey() }
         }
+        // Pause when you step away from the Mac (settings.idlePause).
+        controller.lastInputAt = { InputActivity.lastInputAt() }
         controller.start()
         sync.start()
 
+        // Sleeping counts as stepping away from that moment; the pause is applied on wake.
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.controller.willSleep() }
+        }
         // Catch up immediately after the Mac wakes rather than on the next tick, and reconnect sync.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main

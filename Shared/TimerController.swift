@@ -50,11 +50,20 @@ final class TimerController {
     @ObservationIgnored let notifications: NotificationScheduler
     @ObservationIgnored private let feedback: FeedbackPlayer
     @ObservationIgnored private var ticker: Timer?
+    /// When `tick` last ran; a long gap means the Mac slept.
+    @ObservationIgnored private var lastTickAt: Date
+    /// When the Mac went to sleep, until the wake is handled.
+    @ObservationIgnored private var sleptAt: Date?
+
+    /// When the last keyboard or mouse input happened. Set on the Mac to pause when you step away
+    /// (`settings.idlePause`); `nil` on iPhone, which doesn't detect it.
+    @ObservationIgnored var lastInputAt: (() -> Date)?
 
     init(store: FileStore?, deviceID: String, notifications: NotificationScheduler, feedback: FeedbackPlayer) {
         let now = Date()
         self.app = store?.load(deviceID: deviceID, now: now) ?? AppState(deviceID: deviceID, now: now)
         self.now = now
+        self.lastTickAt = now
         self.store = store
         self.notifications = notifications
         self.feedback = feedback
@@ -81,9 +90,55 @@ final class TimerController {
 
     func tick() {
         now = Date()
-        let (events, changes) = app.tick(now: now)
+        // A block you slept through is paused at the moment of sleep before catching up, so it
+        // isn't recorded as finished; the regular away check comes after, so no chime is dropped.
+        var changes = pauseForSleep()
+        lastTickAt = now
+        let (events, tickChanges) = app.tick(now: now)
         events.forEach(feedback.present)
+        changes.formUnion(tickChanges)
+        changes.formUnion(checkStepAway())
         commit(changes)
+    }
+
+    // MARK: Stepping away (Mac)
+
+    /// The Mac is about to sleep: that counts as stepping away from now, applied on wake.
+    func willSleep() {
+        sleptAt = Date()
+    }
+
+    /// On the first tick after sleep (a gap in ticks, whether the timer or the wake notification
+    /// gets there first), pauses as if you left when the Mac went to sleep.
+    private func pauseForSleep() -> AppState.Changes {
+        guard let sleptAt else { return [] }
+        guard now.timeIntervalSince(lastTickAt) > 5 else {
+            // Ticks kept coming: the Mac didn't sleep after all.
+            if now.timeIntervalSince(sleptAt) > 60 { self.sleptAt = nil }
+            return []
+        }
+        self.sleptAt = nil
+        // Only when a pause may apply: otherwise catching up here would hide the tick's events.
+        let idle = settings.idlePause
+        guard lastInputAt != nil, idle.enabled, idle.applies(to: app.timer.phase),
+              app.timer.status(at: sleptAt) == .running else { return [] }
+        return app.idlePause(lastInputAt: sleptAt, now: now)
+    }
+
+    /// Pauses when there's been no input for a while, and resumes an automatic pause on the first
+    /// input after it if `autoResume` is on. Runs right after the regular tick.
+    private func checkStepAway() -> AppState.Changes {
+        guard let lastInputAt, settings.idlePause.enabled else { return [] }
+        let timer = app.timer
+        if timer.pausedByIdle {
+            // Input since the pause was made (it's stamped then) means you're back.
+            guard settings.idlePause.autoResume, timer.pausedAt != nil, lastInputAt() > timer.updatedAt else { return [] }
+            let changes = app.idleResume(now: now)
+            if !changes.isEmpty { notifications.clearDelivered() }
+            return changes
+        }
+        guard timer.status(at: now) == .running, settings.idlePause.applies(to: timer.phase) else { return [] }
+        return app.idlePause(lastInputAt: lastInputAt(), now: now)
     }
 
     func perform(_ action: TimerAction) {
