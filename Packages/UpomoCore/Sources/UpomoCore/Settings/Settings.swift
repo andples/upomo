@@ -17,6 +17,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var display: Display
     public var shortcuts: Shortcuts
     public var controls: Controls
+    public var idlePause: IdlePause
 
     public init(
         name: String = "Default",
@@ -27,7 +28,8 @@ public struct Settings: Codable, Equatable, Sendable {
         gating: Gating = Gating(),
         display: Display = Display(),
         shortcuts: Shortcuts = Shortcuts(),
-        controls: Controls = Controls()
+        controls: Controls = Controls(),
+        idlePause: IdlePause = IdlePause()
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.name = name
@@ -39,6 +41,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.display = display
         self.shortcuts = shortcuts
         self.controls = controls
+        self.idlePause = idlePause
     }
 
     public static let `default` = Settings()
@@ -56,6 +59,7 @@ public struct Settings: Codable, Equatable, Sendable {
         display = try c.decode(.display, default: d.display)
         shortcuts = try c.decode(.shortcuts, default: d.shortcuts)
         controls = try c.decode(.controls, default: d.controls)
+        idlePause = try c.decode(.idlePause, default: d.idlePause)
     }
 
     /// Whether the given phase starts by itself when the previous one ends.
@@ -230,6 +234,38 @@ public struct Settings: Codable, Equatable, Sendable {
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             confirmStop = try c.decode(.confirmStop, default: Controls().confirmStop)
+        }
+    }
+
+    /// Pausing the timer when you step away from the Mac (no keyboard or mouse input, or asleep).
+    public struct IdlePause: Codable, Equatable, Sendable {
+        public var enabled: Bool
+        /// Minutes without input before the timer pauses. The pause is backdated to the last input.
+        public var afterMin: Double
+        /// Breaks keep running while you're away unless this is on.
+        public var duringBreaks: Bool
+        /// The first input after an automatic pause resumes the timer. Never resumes a pause you made.
+        public var autoResume: Bool
+
+        public init(enabled: Bool = true, afterMin: Double = 5, duringBreaks: Bool = false, autoResume: Bool = false) {
+            self.enabled = enabled
+            self.afterMin = afterMin
+            self.duringBreaks = duringBreaks
+            self.autoResume = autoResume
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            let d = IdlePause()
+            enabled = try c.decode(.enabled, default: d.enabled)
+            afterMin = try c.decode(.afterMin, default: d.afterMin)
+            duringBreaks = try c.decode(.duringBreaks, default: d.duringBreaks)
+            autoResume = try c.decode(.autoResume, default: d.autoResume)
+        }
+
+        /// Whether a running phase pauses when you step away.
+        public func applies(to phase: Phase) -> Bool {
+            enabled && (!phase.isBreak || duringBreaks)
         }
     }
 

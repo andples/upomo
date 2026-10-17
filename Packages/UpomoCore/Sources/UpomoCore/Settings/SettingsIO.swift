@@ -120,6 +120,9 @@ public enum SettingsIO {
                 problems.append("shortcuts.\(b.0) is the same key as shortcuts.\(a.0)")
             }
         }
+        if !(settings.idlePause.afterMin >= 1 && settings.idlePause.afterMin <= 120) {
+            problems.append("idlePause.afterMin must be between 1 and 120 minutes")
+        }
         let g = settings.gating
         if !(g.bypassMinutes > 0 && g.bypassMinutes <= 60) {
             problems.append("gating.bypassMinutes must be between 0 and 60")
