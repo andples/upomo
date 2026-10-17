@@ -26,6 +26,12 @@ struct TimerControlsView: View {
 
             CycleDots(done: timer.cycleIndex, total: max(1, settings.durations.longBreakEvery))
 
+            if timer.pausedByIdle && controller.status == .paused {
+                Text("Paused: you stepped away")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Group {
                 if confirmingStop {
                     stopConfirmation
