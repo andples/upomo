@@ -86,6 +86,7 @@ Key principles:
     { "afterMin": 5,  "type": "color", "color": "#FFD60A" },
     { "afterMin": 15, "type": "banner", "repeat": false, "sound": false }
   ],
+  "idlePause": { "enabled": true, "afterMin": 5, "duringBreaks": false, "autoResume": false },
   "gating": {
     "mode": "nudge",
     "bypassMinutes": 1,
