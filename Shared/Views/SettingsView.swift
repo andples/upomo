@@ -337,6 +337,22 @@ struct SettingsView: View {
 
     private var inactivitySection: some View {
         Section {
+            #if os(macOS)
+            // Only the Mac can tell you've stepped away (no keyboard or mouse input).
+            Toggle("Pause when you step away", isOn: binding(\.idlePause.enabled))
+                .tabFocusable()
+                .settingAnchor("idlePause.enabled")
+            if controller.settings.idlePause.enabled {
+                NumberStepper("Pause after", value: binding(\.idlePause.afterMin), range: 1...120, unit: "min")
+                    .settingAnchor("idlePause.afterMin")
+                Toggle("Pause breaks too", isOn: binding(\.idlePause.duringBreaks))
+                    .tabFocusable()
+                    .settingAnchor("idlePause.duringBreaks")
+                Toggle("Resume when you’re back", isOn: binding(\.idlePause.autoResume))
+                    .tabFocusable()
+                    .settingAnchor("idlePause.autoResume")
+            }
+            #endif
             Toggle("Reset after inactivity", isOn: binding(\.durations.resetAfterInactivity))
                 .tabFocusable()
                 .settingAnchor("durations.resetAfterInactivity")
