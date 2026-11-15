@@ -72,11 +72,15 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             log.debug("popover shown: \(self.popover.isShown)")
             popover.contentViewController?.view.window?.makeKey()
+            // Popovers don't manage the item's highlight like menus do; set it ourselves.
+            sender.highlight(true)
         }
     }
 
     func popoverDidClose(_ notification: Notification) {
         widthWhenOpened = nil
+        // Otherwise the item can stay highlighted (a glass circle on macOS 26+) after closing.
+        statusItem.button?.highlight(false)
         refresh()
     }
 
