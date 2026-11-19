@@ -190,6 +190,14 @@ public struct Settings: Codable, Equatable, Sendable {
         case off
     }
 
+    /// Where the Mac app takes its colours from.
+    public enum Theme: String, Codable, Sendable, CaseIterable {
+        /// Follow the utheme theme switcher live when it's installed; otherwise the system's colours.
+        case utheme
+        /// The system's colours (light or dark with macOS), ignoring utheme.
+        case system
+    }
+
     /// How the timer is shown in the Mac menu bar (and other compact places).
     public struct Display: Codable, Equatable, Sendable {
         /// Show the remaining time next to the icon. Off by default: just the icon, which still changes colour.
@@ -199,17 +207,21 @@ public struct Settings: Codable, Equatable, Sendable {
         public var showPhaseIcon: Bool
         /// iPhone Live Activity.
         public var liveActivity: LiveActivityMode
+        /// Mac timer menu, settings and stats colours.
+        public var theme: Theme
 
         public init(
             showCountdown: Bool = false,
             showSeconds: Bool = true,
             showPhaseIcon: Bool = true,
-            liveActivity: LiveActivityMode = .startedOnThisDevice
+            liveActivity: LiveActivityMode = .startedOnThisDevice,
+            theme: Theme = .utheme
         ) {
             self.showCountdown = showCountdown
             self.showSeconds = showSeconds
             self.showPhaseIcon = showPhaseIcon
             self.liveActivity = liveActivity
+            self.theme = theme
         }
 
         public init(from decoder: Decoder) throws {
@@ -219,6 +231,7 @@ public struct Settings: Codable, Equatable, Sendable {
             showSeconds = try c.decode(.showSeconds, default: d.showSeconds)
             showPhaseIcon = try c.decode(.showPhaseIcon, default: d.showPhaseIcon)
             liveActivity = try c.decode(.liveActivity, default: d.liveActivity)
+            theme = try c.decode(.theme, default: d.theme)
         }
     }
 

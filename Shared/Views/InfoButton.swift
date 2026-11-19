@@ -6,13 +6,14 @@ struct InfoButton: View {
     let title: String
     let text: String
     @State private var isShown = false
+    @Environment(\.themeColors) private var theme
 
     var body: some View {
         Button {
             isShown.toggle()
         } label: {
             Image(systemName: isShown ? "info.circle.fill" : "info.circle")
-                .foregroundStyle(isShown ? Color.accentColor : .secondary)
+                .foregroundStyle(isShown ? theme?.accent ?? .accentColor : .secondary)
                 .imageScale(.medium)
         }
         .buttonStyle(.borderless)

@@ -172,21 +172,25 @@ private struct ChartCard<Content: View>: View {
 // MARK: - Colours
 
 /// Reference dataviz palette: series blue stepped per mode, blue sequential ramp for magnitude.
+/// In a utheme theme: the theme's accent, and a ramp from its background to its accent.
 private enum ChartPalette {
-    static func bar(_ scheme: ColorScheme) -> Color {
-        Color(hex: scheme == .dark ? "#3987E5" : "#2A78D6")!
+    static func bar(_ scheme: ColorScheme, _ theme: ThemeColors?) -> Color {
+        if let theme { return theme.accent }
+        return Color(hex: scheme == .dark ? "#3987E5" : "#2A78D6")!
     }
 
     /// Sequential blue, from "near zero" (receding into the surface) to "most".
-    static func ramp(_ scheme: ColorScheme) -> [Color] {
+    static func ramp(_ scheme: ColorScheme, _ theme: ThemeColors?) -> [Color] {
+        if let theme { return theme.ramp }
         let light = ["#CDE2FB", "#9EC5F4", "#6DA7EC", "#3987E5", "#256ABF", "#184F95", "#0D366B"]
         let dark = ["#104281", "#184F95", "#1C5CAB", "#2A78D6", "#5598E7", "#86B6EF", "#B7D3F6"]
         return (scheme == .dark ? dark : light).map { Color(hex: $0)! }
     }
 
     /// Empty heatmap cells: the palette's neutral gray.
-    static func empty(_ scheme: ColorScheme) -> Color {
-        Color(hex: scheme == .dark ? "#383835" : "#F0EFEC")!
+    static func empty(_ scheme: ColorScheme, _ theme: ThemeColors?) -> Color {
+        if let theme { return theme.empty }
+        return Color(hex: scheme == .dark ? "#383835" : "#F0EFEC")!
     }
 }
 
@@ -211,6 +215,7 @@ private struct BarSeriesChart: View {
 
     @State private var selection: Date?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.themeColors) private var theme
 
     private var selected: Point? {
         guard let selection else { return nil }
@@ -225,7 +230,7 @@ private struct BarSeriesChart: View {
                     y: .value(measure, point.value),
                     width: .ratio(0.7)
                 )
-                .foregroundStyle(ChartPalette.bar(scheme))
+                .foregroundStyle(ChartPalette.bar(scheme, theme))
                 .cornerRadius(4)
                 .opacity(selected == nil || selected?.date == point.date ? 1 : 0.45)
                 .accessibilityLabel(label(for: point.date))
@@ -295,6 +300,7 @@ private struct FocusHeatmap: View {
 
     @State private var selected: Cell?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.themeColors) private var theme
 
     private struct Cell: Equatable {
         let weekday: Int
@@ -370,8 +376,8 @@ private struct FocusHeatmap: View {
     }
 
     private func color(_ count: Int, max: Int) -> Color {
-        guard count > 0, max > 0 else { return ChartPalette.empty(scheme) }
-        let ramp = ChartPalette.ramp(scheme)
+        guard count > 0, max > 0 else { return ChartPalette.empty(scheme, theme) }
+        let ramp = ChartPalette.ramp(scheme, theme)
         // Spread 1...max over the whole ramp; the lightest step is the smallest non-zero bucket.
         let step = Int((Double(count) / Double(max) * Double(ramp.count)).rounded(.up)) - 1
         return ramp[min(ramp.count - 1, Swift.max(0, step))]
@@ -381,8 +387,8 @@ private struct FocusHeatmap: View {
         HStack(spacing: 4) {
             Text("0").font(.caption2).foregroundStyle(.secondary)
             HStack(spacing: 2) {
-                ChartPalette.empty(scheme).frame(width: 10, height: 10).clipShape(RoundedRectangle(cornerRadius: 2))
-                ForEach(Array(ChartPalette.ramp(scheme).enumerated()), id: \.offset) { _, color in
+                ChartPalette.empty(scheme, theme).frame(width: 10, height: 10).clipShape(RoundedRectangle(cornerRadius: 2))
+                ForEach(Array(ChartPalette.ramp(scheme, theme).enumerated()), id: \.offset) { _, color in
                     color.frame(width: 10, height: 10).clipShape(RoundedRectangle(cornerRadius: 2))
                 }
             }

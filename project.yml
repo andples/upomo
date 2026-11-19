@@ -45,6 +45,12 @@ targets:
         com.apple.security.files.user-selected.read-write: true # settings import/export
         com.apple.security.network.client: true # local-network sync
         com.apple.security.network.server: true
+        # Follow the utheme theme switcher: read its palette, write only our own heartbeat
+        # (Apps/macOS/ThemeFollower.swift).
+        com.apple.security.temporary-exception.files.home-relative-path.read-only:
+          - /.local/share/utheme/
+        com.apple.security.temporary-exception.files.home-relative-path.read-write:
+          - /.local/state/utheme/clients/
     settings:
       base:
         PRODUCT_NAME: upomo

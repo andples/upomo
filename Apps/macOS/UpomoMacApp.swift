@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var sync: SyncService!
     private var statusItem: StatusItemController!
     private var hotKey: GlobalHotKey!
+    /// Colours from the utheme theme switcher (settings.display.theme).
+    private let theme = ThemeStore()
     private var windows: [String: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -39,13 +41,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(
             controller: controller,
             sync: sync,
+            theme: theme,
             openSettings: { [weak self] in self?.showSettings() },
             openStats: { [weak self] in self?.showStats() },
             quit: { NSApp.terminate(nil) }
         )
         hotKey = GlobalHotKey { [weak self] in self?.statusItem.toggle() }
         registerHotKey()
-        controller.onUpdate = { [weak self] in self?.statusItem.refresh() }
+        theme.onChange = { [weak self] colors in self?.applyTheme(colors) }
+        theme.update(controller.settings.display.theme)
+        controller.onUpdate = { [weak self] in
+            guard let self else { return }
+            statusItem.refresh()
+            theme.update(controller.settings.display.theme)
+        }
         controller.onChange = { [weak self] changes in
             self?.sync.broadcast(changes)
             if changes.contains(.library) { self?.registerHotKey() }
@@ -81,6 +90,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        theme.stop()
+    }
+
+    private func applyTheme(_ colors: ThemeColors?) {
+        statusItem.applyTheme(colors)
+        for window in windows.values { style(window, colors) }
+    }
+
+    private func style(_ window: NSWindow, _ colors: ThemeColors?) {
+        window.appearance = .matching(colors)
+        window.backgroundColor = colors.map { NSColor($0.background) } ?? .windowBackgroundColor
+    }
+
     private func registerHotKey() {
         let shortcut = controller.settings.shortcuts.openMenu
         if !hotKey.register(shortcut) {
@@ -103,13 +126,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens (or brings forward) a single window per `id`. Menu bar apps must activate first.
     private func showWindow<Content: View>(_ id: String, title: String, size: NSSize, content: () -> Content) {
         let window = windows[id] ?? {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: content()))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: ThemedRoot(theme: theme, content: content)))
             window.title = title
             window.identifier = NSUserInterfaceItemIdentifier(id)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.setContentSize(size)
             window.isReleasedWhenClosed = false
             window.center()
+            style(window, theme.colors)
             windows[id] = window
             return window
         }()

@@ -55,6 +55,7 @@ struct SettingsView: View {
     @State private var query = ""
     /// The setting a search result jumped to; flashed and scrolled into view.
     @State private var highlight: String?
+    @Environment(\.themeColors) private var theme
     #if os(macOS)
     @State private var selectedPage: SettingsPage = .timer
     @State private var resultIndex = 0
@@ -192,7 +193,7 @@ struct SettingsView: View {
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .background(
-                                            index == resultIndex ? Color.accentColor.opacity(0.2) : .clear,
+                                            index == resultIndex ? (theme?.accent ?? .accentColor).opacity(0.2) : .clear,
                                             in: RoundedRectangle(cornerRadius: 6)
                                         )
                                         .contentShape(Rectangle())
@@ -275,6 +276,7 @@ struct SettingsView: View {
             case .controls:
                 stoppingSection
                 #if os(macOS)
+                appearanceSection
                 menuBarSection
                 shortcutsSection
                 #endif
@@ -455,6 +457,17 @@ struct SettingsView: View {
     }
 
     #if os(macOS)
+    private var appearanceSection: some View {
+        Section("Appearance") {
+            Picker("Theme", selection: binding(\.display.theme)) {
+                Text("Follow utheme").tag(UpomoSettings.Theme.utheme)
+                Text("System").tag(UpomoSettings.Theme.system)
+            }
+            .tabFocusable()
+            .settingAnchor("display.theme")
+        }
+    }
+
     private var menuBarSection: some View {
         Section("Menu bar") {
             Toggle("Show countdown", isOn: binding(\.display.showCountdown))
@@ -736,6 +749,7 @@ extension EnvironmentValues {
 private struct SettingAnchor: ViewModifier {
     let id: String
     @Environment(\.settingsHighlight) private var highlight
+    @Environment(\.themeColors) private var theme
 
     func body(content: Content) -> some View {
         HStack(spacing: 8) {
@@ -748,7 +762,7 @@ private struct SettingAnchor: ViewModifier {
         .id(id)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(Color.accentColor.opacity(highlight == id ? 0.22 : 0))
+                .fill((theme?.accent ?? .accentColor).opacity(highlight == id ? 0.22 : 0))
                 .padding(-4)
                 .animation(.easeOut(duration: 0.4), value: highlight)
         )
@@ -805,6 +819,7 @@ private struct PageTab: View {
     let page: SettingsPage
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.themeColors) private var theme
 
     var body: some View {
         Button(action: action) {
@@ -813,7 +828,7 @@ private struct PageTab: View {
                 Text(page.title).font(.caption)
             }
             .frame(width: 80, height: 46)
-            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+            .foregroundStyle(isSelected ? theme?.accent ?? .accentColor : .secondary)
             .background(isSelected ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }

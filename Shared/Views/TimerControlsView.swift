@@ -12,6 +12,7 @@ struct TimerControlsView: View {
 
     /// Stop was pressed once and is waiting for confirmation.
     @State private var confirmingStop = false
+    @Environment(\.themeColors) private var theme
 
     var body: some View {
         VStack(spacing: 12) {
@@ -51,7 +52,17 @@ struct TimerControlsView: View {
 
     private var clockColor: Color {
         let style = controller.indicator
-        if let hex = style.color, let color = Color(hex: hex) { return color }
+        if let hex = style.color {
+            // In a theme, the default green and yellow become the theme's own.
+            if let theme, hex.caseInsensitiveCompare(UpomoSettings.PhaseEnd.defaultHighlightColor) == .orderedSame {
+                return theme.green
+            }
+            if let theme, hex.caseInsensitiveCompare(UpomoSettings.IdleNudgeStep.defaultColor) == .orderedSame {
+                return theme.yellow
+            }
+            if let color = Color(hex: hex) { return color }
+        }
+        if let theme { return style.dimmed ? theme.muted : theme.foreground }
         return style.dimmed ? .secondary : .primary
     }
 
@@ -107,7 +118,7 @@ extension TimerControlsView {
             }
             .tabFocusable()
             .buttonStyle(.borderedProminent)
-            .tint(.red)
+            .tint(theme?.red ?? .red)
             .settingsShortcut(shortcuts.stop, help: "Stop and reset")
 
             Text("Reset this set?")
@@ -142,12 +153,13 @@ private struct ButtonLabel: View {
 struct CycleDots: View {
     let done: Int
     let total: Int
+    @Environment(\.themeColors) private var theme
 
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { index in
                 Circle()
-                    .fill(index < done ? Color.accentColor : Color.secondary.opacity(0.3))
+                    .fill(index < done ? theme?.accent ?? .accentColor : (theme?.muted ?? .secondary).opacity(0.3))
                     .frame(width: 7, height: 7)
             }
         }
@@ -163,6 +175,7 @@ struct HoldToConfirmButton: View {
     let action: () -> Void
 
     @State private var progress: CGFloat = 0
+    @Environment(\.themeColors) private var theme
 
     var body: some View {
         if seconds <= 0 {
@@ -174,11 +187,11 @@ struct HoldToConfirmButton: View {
                 .padding(.vertical, 6)
                 .background(alignment: .leading) {
                     GeometryReader { geometry in
-                        Capsule().fill(Color.red.opacity(0.35))
+                        Capsule().fill((theme?.red ?? .red).opacity(0.35))
                             .frame(width: geometry.size.width * progress)
                     }
                 }
-                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                .background(Capsule().fill((theme?.muted ?? .secondary).opacity(0.15)))
                 .contentShape(Capsule())
                 .onLongPressGesture(minimumDuration: seconds, maximumDistance: 30) {
                     progress = 0

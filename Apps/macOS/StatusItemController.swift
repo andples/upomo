@@ -15,6 +15,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     init(
         controller: TimerController,
         sync: SyncService,
+        theme: ThemeStore,
         openSettings: @escaping () -> Void,
         openStats: @escaping () -> Void,
         quit: @escaping () -> Void
@@ -24,22 +25,25 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
         popover.behavior = .transient
         popover.delegate = self
-        let hosting = NSHostingController(rootView: PopoverView(
-            controller: controller,
-            sync: sync,
-            openSettings: { [weak self] in
-                self?.popover.performClose(nil)
-                openSettings()
-            },
-            openStats: { [weak self] in
-                self?.popover.performClose(nil)
-                openStats()
-            },
-            quit: quit
-        ))
+        let hosting = NSHostingController(rootView: ThemedRoot(theme: theme) {
+            PopoverView(
+                controller: controller,
+                sync: sync,
+                openSettings: { [weak self] in
+                    self?.popover.performClose(nil)
+                    openSettings()
+                },
+                openStats: { [weak self] in
+                    self?.popover.performClose(nil)
+                    openStats()
+                },
+                quit: quit
+            )
+        })
         // NSPopover takes its size from the content controller; make SwiftUI report it.
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting
+        popover.appearance = .matching(theme.colors)
 
         if let button = statusItem.button {
             button.target = self
@@ -82,6 +86,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Otherwise the item can stay highlighted (a glass circle on macOS 26+) after closing.
         statusItem.button?.highlight(false)
         refresh()
+    }
+
+    /// Light or dark to match a utheme theme (the menu bar item itself keeps the system's colours).
+    func applyTheme(_ colors: ThemeColors?) {
+        popover.appearance = .matching(colors)
     }
 
     /// Redraws the title, icon and colour from the current state.
