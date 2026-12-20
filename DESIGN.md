@@ -1,21 +1,21 @@
-# upomo — design & implementation plan
+# upomo: design
 
 ## Context
 
 `upomo` is a minimal pomodoro app for **macOS and iPhone** that:
 - shares one live timer between both devices,
 - logs every cycle so it can be graphed,
-- gates or nudges phone use during focus.
+- will gate or nudge phone use during focus (planned, not built yet).
 
-App gating needs Apple's Screen Time APIs, so both apps are **native Swift/SwiftUI**. Development happens on the user's Mac in Xcode.
+App gating needs Apple's Screen Time APIs, so both apps are **native Swift/SwiftUI**. 
 
-The user wants to see the app working before buying the $99 Apple Developer account. Work is therefore split into two phases:
+App gating and iCloud sync need a paid Apple Developer account, so work is split into two phases:
 - **Free phase:** timer, Mac menu bar, iPhone app, local-network sync and stats.
 - **Paid phase:** app gating and iCloud sync.
 
 The app may go to the App Store later, so the design should avoid shortcuts that would fail Apple's review.
 
-### Decisions from the Q&A
+### Decisions
 - **Everything is configurable, and all settings export and import as versioned JSON.** That way settings can be shared, customised, or kept as several profiles.
 - **Timer lengths:** work 25, short break 5, long break 15 every 4 cycles. Long breaks can be turned off.
 - **Starting phases:** manual by default. Auto-start for breaks and for work is configurable.
@@ -28,7 +28,7 @@ The app may go to the App Store later, so the design should avoid shortcuts that
   - **Auto-resume** (off by default): the first keyboard or mouse input after an automatic pause resumes the timer. It never resumes a pause the user made.
   - Not done: iPhone motion detection. iOS only lets the app check motion history when it next runs, so it can't pause in the moment; the Mac signal covers the "stood up from the desk" case.
 - **Phase end:** subtle by default (colour change plus soft chime/haptic, no banner). Configurable.
-- **Gating modes, all implemented:**
+- **Gating modes (planned for the paid phase; only hold to stop works so far):**
   - Nudge: shield with "open for N min", bypasses logged.
   - Strict.
   - Strict + friction: **hold to stop**, with a configurable duration.
@@ -36,8 +36,9 @@ The app may go to the App Store later, so the design should avoid shortcuts that
 - **Offline:** an internet connection is the normal case, but the app must fully work offline.
   - Local-first: the timer, history and gating all work on-device.
   - Live state: the **most recent action wins** on sync. History is append-only, so nothing is lost.
+  - Sync is experimental and off by default. Known problems: a pause or stop can be overwritten by the other device's later automatic update, and pairing is only checked by the device that receives the connection.
 - **Mac:** menu bar only, no Dock icon. No Mac app blocking in v1.
-- **iPhone model unknown:** use the Dynamic Island when present, otherwise the Lock Screen Live Activity.
+- **iPhone:** use the Dynamic Island when present, otherwise the Lock Screen Live Activity.
 - **Stats:** pomodoros per day, focus time per day/week, gating bypasses, streaks, time-of-day heatmap.
 
 ## Architecture
