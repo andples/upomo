@@ -119,8 +119,11 @@ final class TimerController {
         }
         self.sleptAt = nil
         // Only when a pause may apply: otherwise catching up here would hide the tick's events.
+        // Asleep during a break, a focus block that started by itself afterwards may still be paused.
         let idle = settings.idlePause
-        guard lastInputAt != nil, idle.enabled, idle.applies(to: app.timer.phase),
+        guard lastInputAt != nil, idle.enabled,
+              idle.applies(to: app.timer.phase) || (settings.autoStarts(.work) && idle.applies(to: .work)),
+              now.timeIntervalSince(sleptAt) >= idle.afterMin * 60,
               app.timer.status(at: sleptAt) == .running else { return [] }
         return app.idlePause(lastInputAt: sleptAt, now: now)
     }

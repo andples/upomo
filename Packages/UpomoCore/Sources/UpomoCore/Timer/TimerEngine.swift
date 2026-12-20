@@ -127,8 +127,9 @@ public struct TimerEngine: Sendable {
     /// You left at the latest of `lastInputAt` (last keyboard or mouse input, or when the Mac went to
     /// sleep), the last button press on any device and the phase's start, so a resume elsewhere is
     /// never undone. Acts only once that is at least `afterMin` ago and the phase was running then
-    /// and is eligible (work, or breaks with `duringBreaks`). Phases that finished before you left
-    /// are recorded as usual first.
+    /// and is eligible (work, or breaks with `duringBreaks`). If you left during a phase that isn't
+    /// eligible, the first eligible phase that started by itself after it is paused at its start.
+    /// Phases that finished before the pause are recorded as usual first.
     ///
     /// The pause is automatic: it doesn't count as a button press (`lastActionAt` is untouched) and
     /// sets `pausedByIdle`. It is stamped at `now` for sync, but the reset after inactivity counts
@@ -139,8 +140,19 @@ public struct TimerEngine: Sendable {
               let leftAt = [lastInputAt, state.lastActionAt, state.startedAt].compactMap({ $0 }).max(),
               now.timeIntervalSince(leftAt) >= idle.afterMin * 60 else { return advance(state, now: now) }
         var t = advance(state, now: leftAt)
-        guard t.state.status(at: leftAt) == .running, idle.applies(to: t.state.phase) else { return advance(state, now: now) }
-        t.state.pausedAt = leftAt
+        // Left during a phase that keeps running (a break, by default): pause the first eligible
+        // phase that started by itself after it, so blocks you were away for aren't counted.
+        var pauseAt = leftAt
+        var steps = 0
+        while t.state.status(at: pauseAt) == .running, !idle.applies(to: t.state.phase),
+              let end = t.state.endDate, end <= now, steps < Self.maxCatchUpPhases {
+            let next = advance(t.state, now: end)
+            t = TimerTransition(state: next.state, sessions: t.sessions + next.sessions)
+            pauseAt = end
+            steps += 1
+        }
+        guard t.state.status(at: pauseAt) == .running, idle.applies(to: t.state.phase) else { return advance(state, now: now) }
+        t.state.pausedAt = pauseAt
         t.state.pausedByIdle = true
         stamp(&t.state, at: now)
         let rest = advance(t.state, now: now)

@@ -149,6 +149,20 @@ import Testing
         #expect(t.state.pausedAt == nil)
     }
 
+    @Test func awayFromABreakPausesTheFocusBlockThatStartedByItself() {
+        // Auto-start on for both: lid closed at 27 min, in the break (25–30); opened at 120.
+        let auto = settings { $0.autoStart = .init(breaks: true, work: true) }
+        let engine = makeEngine(auto)
+        let s = engine.start(freshState(auto), now: t0).state
+        let t = engine.idlePause(s, lastInputAt: t0.plus(minutes: 27), now: t0.plus(minutes: 120))
+        #expect(t.sessions.filter(\.isPomodoro).count == 1, "only the block finished before you left")
+        #expect(t.sessions.count == 2, "that block and the break")
+        #expect(t.state.phase == .work)
+        #expect(t.state.pausedAt == t0.plus(minutes: 30), "paused as the next focus block started")
+        #expect(t.state.pausedByIdle)
+        #expect(t.state.remaining(at: t0.plus(minutes: 120)) == minutes(25))
+    }
+
     @Test func sleepingThroughTheBlockPausesItWhenTheLidClosed() {
         // Lid closed 10 min into the block; opened an hour later. The app calls idlePause on wake.
         let s = running()
