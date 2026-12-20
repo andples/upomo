@@ -124,6 +124,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if let color { attributes[.foregroundColor] = color }
         let text = style.text.isEmpty || !style.showIcon ? style.text : " " + style.text
         button.attributedTitle = NSAttributedString(string: text, attributes: attributes)
+        // With no text, an image-leading button still reserves title padding and looks wider
+        // than its neighbours.
+        button.imagePosition = text.isEmpty ? .imageOnly : .imageLeading
     }
 
     private static func symbol(for phase: Phase) -> String {
