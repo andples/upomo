@@ -936,7 +936,7 @@ private struct SyncSettingsSection: View {
 
     var body: some View {
         Section {
-            Toggle("Sync with nearby devices", isOn: $sync.isEnabled)
+            Toggle("Sync with nearby devices (experimental)", isOn: $sync.isEnabled)
                 .tabFocusable()
                 .settingAnchor("sync.enabled")
             if sync.isEnabled {
@@ -972,7 +972,7 @@ private struct SyncSettingsSection: View {
         } header: {
             Text("Sync with your other devices")
         } footer: {
-            Text("Enter the same code on your Mac and iPhone. They sync over Wi-Fi or Bluetooth, no internet needed. These options stay on this device and aren't part of profiles.")
+            Text("Experimental: a pause or stop can occasionally be lost, and the code only keeps out casual connections. Enter the same code on your Mac and iPhone. They sync over Wi-Fi or Bluetooth, no internet needed. These options stay on this device and aren't part of profiles.")
         }
     }
 

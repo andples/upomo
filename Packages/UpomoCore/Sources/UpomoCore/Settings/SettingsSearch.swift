@@ -181,7 +181,7 @@ public enum SettingsSearch {
               aliases: ["iphone", "mac", "connect", "pair", "devices", "bluetooth", "wifi", "continuity", "phone"]),
         .init("sync.pairingCode", "Pairing code", page: "sync", section: "Sync with your other devices",
               aliases: ["code", "pair", "password", "link", "connect"],
-              help: "Your Mac and iPhone only sync with devices that know the same code, so nobody else nearby can connect. The code itself is never sent: devices prove they know it without revealing it."),
+              help: "Your Mac and iPhone only sync with devices that know the same code. The code itself is never sent, but a short code can be guessed, so it keeps out casual connections rather than a determined attacker."),
 
         // App blocking
         .init("gating.mode", "App blocking mode", page: "blocking", section: "iPhone app blocking",

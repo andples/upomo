@@ -55,7 +55,8 @@ final class SyncService {
     init(controller: TimerController) {
         self.controller = controller
         let defaults = UserDefaults.standard
-        isEnabled = defaults.object(forKey: Keys.enabled) as? Bool ?? true
+        // Experimental, so off until turned on.
+        isEnabled = defaults.object(forKey: Keys.enabled) as? Bool ?? false
         pairingCode = defaults.string(forKey: Keys.code) ?? ""
     }
 
